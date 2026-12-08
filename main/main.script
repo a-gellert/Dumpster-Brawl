@@ -1,0 +1,26 @@
+-- main/main.script
+-- Оркестратор: инициализация платформы и передача управления GUI-сцене.
+local poki = require("game.platform.poki")
+local i18n = require("game.platform.i18n")
+
+function init(self)
+	msg.post(".", "acquire_input_focus")
+	poki.init()
+	i18n.detect_language()
+	msg.post("gui#gui", "boot")
+	print("[dumpster] boot")
+end
+
+function update(self, dt)
+end
+
+function on_input(self, action_id, action)
+	return false
+end
+
+function on_message(self, message_id, message, sender)
+end
+
+function final(self)
+	poki.gameplay_stop()
+end

@@ -1,0 +1,11 @@
+script: "/main/game.gui_script"
+fonts {
+  name: "main"
+  font: "/assets/fonts/game_font.font"
+}
+textures {
+  name: "ui"
+  texture: "/assets/atlas/ui.atlas"
+}
+material: "/builtins/materials/gui.material"
+max_nodes: 1024

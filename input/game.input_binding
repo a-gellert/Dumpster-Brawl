@@ -1,0 +1,68 @@
+key_trigger {
+  input: KEY_W
+  action: "jump"
+}
+key_trigger {
+  input: KEY_S
+  action: "attack"
+}
+key_trigger {
+  input: KEY_UP
+  action: "jump2"
+}
+key_trigger {
+  input: KEY_DOWN
+  action: "attack2"
+}
+key_trigger {
+  input: KEY_R
+  action: "reset"
+}
+key_trigger {
+  input: KEY_ESC
+  action: "pause"
+}
+key_trigger {
+  input: KEY_M
+  action: "mute"
+}
+key_trigger {
+  input: KEY_Q
+  action: "k_minus"
+}
+key_trigger {
+  input: KEY_E
+  action: "k_plus"
+}
+key_trigger {
+  input: KEY_Z
+  action: "c_minus"
+}
+key_trigger {
+  input: KEY_X
+  action: "c_plus"
+}
+key_trigger {
+  input: KEY_C
+  action: "j_minus"
+}
+key_trigger {
+  input: KEY_V
+  action: "j_plus"
+}
+key_trigger {
+  input: KEY_B
+  action: "r_minus"
+}
+key_trigger {
+  input: KEY_N
+  action: "r_plus"
+}
+mouse_trigger {
+  input: MOUSE_BUTTON_1
+  action: "attack"
+}
+touch_trigger {
+  input: TOUCH_MULTI
+  action: "touch_multi"
+}

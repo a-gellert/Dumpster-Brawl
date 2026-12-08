@@ -1,0 +1,8 @@
+/.editor_settings
+/.internal
+/build
+/bundle
+/dist
+/captures
+.DS_Store
+Thumbs.db

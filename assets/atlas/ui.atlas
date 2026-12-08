@@ -1,0 +1,6 @@
+images {
+  image: "/assets/sprites/ui/white.png"
+}
+images {
+  image: "/assets/sprites/ui/circle.png"
+}

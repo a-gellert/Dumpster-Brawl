@@ -1,0 +1,419 @@
+-- main/game.gui_script
+-- Единственный экран vertical slice: арена, две неваляшки, HUD и debug-панель.
+local lean = require("game.core.lean")
+local rng = require("game.core.rng")
+local T = require("game.data.tuning")
+local i18n = require("game.platform.i18n")
+local poki = require("game.platform.poki")
+local audio = require("game.platform.audio")
+
+local W = T.arena.width
+local H = T.arena.height
+local GROUND = T.arena.ground
+
+local C = {
+	bg = vmath.vector4(0.078, 0.071, 0.11, 1),
+	fog = vmath.vector4(0.12, 0.11, 0.17, 1),
+	ground = vmath.vector4(0.23, 0.20, 0.28, 1),
+	ground_line = vmath.vector4(0.36, 0.31, 0.44, 1),
+	text = vmath.vector4(0.96, 0.93, 0.86, 1),
+	muted = vmath.vector4(0.62, 0.58, 0.68, 1),
+	gold = vmath.vector4(1.0, 0.78, 0.28, 1),
+	p1 = vmath.vector4(0.95, 0.64, 0.24, 1),
+	p1_head = vmath.vector4(1.0, 0.84, 0.66, 1),
+	p2 = vmath.vector4(0.55, 0.42, 1.0, 1),
+	p2_head = vmath.vector4(0.84, 0.78, 1.0, 1),
+	hp_ok = vmath.vector4(0.35, 0.83, 0.42, 1),
+	hp_bad = vmath.vector4(0.89, 0.31, 0.31, 1),
+	HP_BG = vmath.vector4(0.05, 0.04, 0.07, 0.85),
+}
+
+local function clamp(v, lo, hi)
+	if v < lo then return lo end
+	if v > hi then return hi end
+	return v
+end
+
+local function box(pos, size, color, pivot)
+	local n = gui.new_box_node(pos, size)
+	gui.set_color(n, color)
+	if pivot then gui.set_pivot(n, pivot) end
+	return n
+end
+
+local function tex(pos, size, color, pivot, image)
+	local n = gui.new_box_node(pos, size)
+	gui.set_texture(n, "ui")
+	gui.play_flipbook(n, image or "circle")
+	gui.set_color(n, color)
+	if pivot then gui.set_pivot(n, pivot) end
+	return n
+end
+
+local function label(pos, text, scale, color, pivot)
+	local n = gui.new_text_node(pos, text)
+	gui.set_font(n, "main")
+	gui.set_pivot(n, pivot or gui.PIVOT_CENTER)
+	gui.set_color(n, color or C.text)
+	gui.set_scale(n, vmath.vector3(scale or 1, scale or 1, 1))
+	return n
+end
+
+local function new_fighter(x, facing, color, head_color)
+	local f = lean.new(T)
+	f.x = x
+	f.y = GROUND
+	f.facing = facing
+	f.angle = facing * 12
+	f.phase = facing > 0 and 0 or math.pi
+	f.color = color
+	f.head_color = head_color
+	return f
+end
+
+function init(self)
+	msg.post(".", "acquire_input_focus")
+	self.nodes = {}
+	self.fps = 60
+	self.jump_buffer = 0
+	self.attack_buffer = 0
+	self.hit_flash = 0
+	self.paused = false
+	self.sound = true
+	self.seed = 12345
+	self.rng = rng.new(self.seed)
+	self.mode = "bot"
+	self.started = false
+	self.phase = "fight"
+	self.result = nil
+
+	local n = self.nodes
+	n.bg = box(vmath.vector3(0, 0, 0), vmath.vector3(W, H, 0), C.bg, gui.PIVOT_SW)
+	n.fog = box(vmath.vector3(0, GROUND + 90, 0), vmath.vector3(W, 220, 0), C.fog, gui.PIVOT_SW)
+	n.ground = box(vmath.vector3(0, GROUND, 0), vmath.vector3(W, 8, 0), C.ground, gui.PIVOT_SW)
+	n.ground_line = box(vmath.vector3(0, GROUND + 8, 0), vmath.vector3(W, 3, 0), C.ground_line, gui.PIVOT_SW)
+
+	n.p1_body = tex(vmath.vector3(0, 0, 0), vmath.vector3(112, 152, 0), C.p1, gui.PIVOT_S, "circle")
+	n.p1_head = tex(vmath.vector3(0, 0, 0), vmath.vector3(78, 78, 0), C.p1_head, gui.PIVOT_CENTER, "circle")
+	n.p1_arrow = box(vmath.vector3(0, 0, 0), vmath.vector3(52, 10, 0), C.gold, gui.PIVOT_CENTER)
+	n.p1_hp_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 18, 0), C.HP_BG, gui.PIVOT_W)
+	n.p1_hp = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 12, 0), C.hp_ok, gui.PIVOT_W)
+	n.p1_name = label(vmath.vector3(0, 0, 0), i18n.t("you"), 0.8, C.text)
+
+	n.p2_body = tex(vmath.vector3(0, 0, 0), vmath.vector3(112, 152, 0), C.p2, gui.PIVOT_S, "circle")
+	n.p2_head = tex(vmath.vector3(0, 0, 0), vmath.vector3(78, 78, 0), C.p2_head, gui.PIVOT_CENTER, "circle")
+	n.p2_arrow = box(vmath.vector3(0, 0, 0), vmath.vector3(52, 10, 0), C.gold, gui.PIVOT_CENTER)
+	n.p2_hp_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 18, 0), C.HP_BG, gui.PIVOT_W)
+	n.p2_hp = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 12, 0), C.hp_ok, gui.PIVOT_W)
+	n.p2_name = label(vmath.vector3(0, 0, 0), i18n.t("bot"), 0.8, C.text)
+
+	n.title = label(vmath.vector3(W * 0.5, H - 84, 0), i18n.t("title"), 1.9, C.gold)
+	n.subtitle = label(vmath.vector3(W * 0.5, H - 132, 0), i18n.t("subtitle"), 0.85, C.muted)
+	n.timer = label(vmath.vector3(W - 70, H - 84, 0), "60", 1.4, C.text, gui.PIVOT_E)
+	n.status = label(vmath.vector3(W * 0.5, H * 0.62, 0), "", 2.0, C.gold)
+	n.hint = label(vmath.vector3(W * 0.5, 74, 0), "W / S   -   jump / attack      R   -   rematch      ESC   -   pause", 0.72, C.muted)
+	n.debug = label(vmath.vector3(24, 26, 0), "", 0.62, C.muted, gui.PIVOT_SW)
+
+	reset(self)
+end
+
+function reset(self)
+	self.seed = self.seed + 1
+	self.rng = rng.new(self.seed)
+	self.p1 = new_fighter(700, 1, C.p1, C.p1_head)
+	self.p2 = new_fighter(900, -1, C.p2, C.p2_head)
+	self.timer = T.fight.timer
+	self.phase = "fight"
+	self.result = nil
+	self.paused = false
+	self.hit_flash = 0
+	self.jump_buffer = 0
+	self.attack_buffer = 0
+	self.status_text = ""
+	if self.started then poki.gameplay_start() end
+end
+
+function ensure_started(self)
+	if not self.started then
+		self.started = true
+		poki.gameplay_start()
+	end
+end
+
+local function start_attack(f)
+	if f.attack == "idle" and f.toppled <= 0 then
+		f.attack = "windup"
+		f.attack_t = 0
+		f.hit_done = false
+		lean.on_attack(f, T)
+	end
+end
+
+local function try_hit(attacker, defender, self)
+	local dx = defender.x - attacker.x
+	local dist = math.abs(dx)
+	if dist > T.attack.range then return end
+	if dx * attacker.facing < -8 then return end
+	if math.abs(defender.y - attacker.y) > 150 then return end
+
+	defender.hp = math.max(0, defender.hp - T.attack.damage)
+	defender.x = clamp(defender.x + attacker.facing * 26, T.arena.min_x, T.arena.max_x)
+	defender.vx = attacker.facing * T.attack.knockback
+	lean.on_hit(defender, attacker.facing, T)
+	self.hit_flash = 0.12
+	self.p2.bot_timer = 0
+	audio.play("hit", { gain = 0.8 })
+end
+
+local function step_attack(f, other, self)
+	if f.toppled > 0 then
+		f.attack = "idle"
+		f.attack_t = 0
+		return
+	end
+	f.attack_t = f.attack_t + self.dt
+	if f.attack == "windup" then
+		if f.attack_t >= T.attack.windup then
+			f.attack = "active"
+			f.attack_t = 0
+		end
+	elseif f.attack == "active" then
+		if not f.hit_done then
+			f.hit_done = true
+			try_hit(f, other, self)
+		end
+		if f.attack_t >= T.attack.active then
+			f.attack = "recovery"
+			f.attack_t = 0
+		end
+	elseif f.attack == "recovery" then
+		if f.attack_t >= T.attack.recovery then
+			f.attack = "idle"
+			f.attack_t = 0
+		end
+	end
+end
+
+local function step_fighter(f, other, self, dt)
+	lean.tick_status(f, dt)
+	lean.step(f, dt, T)
+	f.facing = (other.x >= f.x) and 1 or -1
+
+	if not f.grounded then
+		f.vy = f.vy - T.jump.gravity * dt
+		f.x = f.x + f.vx * dt
+		f.y = f.y + f.vy * dt
+		if f.y <= GROUND then
+			f.y = GROUND
+			lean.on_land(f, T)
+			f.grounded = true
+		end
+	else
+		f.x = f.x + f.vx * dt
+		f.vx = f.vx * math.exp(-7 * dt)
+		if math.abs(f.vx) < 4 then f.vx = 0 end
+	end
+
+	f.x = clamp(f.x, T.arena.min_x, T.arena.max_x)
+	step_attack(f, other, self)
+end
+
+local function bot_step(self, dt)
+	local b = self.p2
+	local p = self.p1
+	if b.toppled > 0 or b.hp <= 0 then return end
+
+	b.bot_timer = b.bot_timer - dt
+	if b.bot_timer > 0 then return end
+	b.bot_timer = T.bot.reaction
+
+	local dx = p.x - b.x
+	local dist = math.abs(dx)
+	local dir = dx >= 0 and 1 or -1
+
+	if dist > T.bot.range then
+		if b.grounded and math.abs(b.angle) > 6 and (b.angle > 0) == (dir > 0) and rng.chance(self.rng, 0.68) then
+			lean.jump(b, T)
+		end
+	else
+		if b.attack == "idle" and rng.chance(self.rng, 0.85) then
+			start_attack(b)
+		end
+		if b.grounded and rng.chance(self.rng, 0.06) then
+			lean.jump(b, T)
+		end
+	end
+end
+
+local function resolve_overlap(p1, p2)
+	local dx = p2.x - p1.x
+	local min = 140
+	if math.abs(dx) >= min then return end
+	local push = (min - math.abs(dx)) * 0.5
+	local s = dx >= 0 and 1 or -1
+	p1.x = clamp(p1.x - s * push, T.arena.min_x, T.arena.max_x)
+	p2.x = clamp(p2.x + s * push, T.arena.min_x, T.arena.max_x)
+end
+
+local function render_fighter(f, body, head, arrow, hp_bg, hp, name)
+	local rad = math.rad(f.angle)
+	gui.set_position(body, vmath.vector3(f.x, f.y, 0))
+	gui.set_rotation(body, vmath.vector3(0, 0, f.angle))
+	local hx = f.x + math.sin(rad) * 156
+	local hy = f.y + math.cos(rad) * 156
+	gui.set_position(head, vmath.vector3(hx, hy, 0))
+	gui.set_rotation(head, vmath.vector3(0, 0, f.angle * 0.65))
+	gui.set_position(arrow, vmath.vector3(f.x + math.sin(rad) * 64, GROUND + 8, 0))
+	gui.set_rotation(arrow, vmath.vector3(0, 0, f.angle * 0.4))
+
+	local bar_x = f.x - 75
+	local bar_y = f.y + 224
+	gui.set_position(hp_bg, vmath.vector3(bar_x, bar_y, 0))
+	gui.set_position(hp, vmath.vector3(bar_x, bar_y, 0))
+	local ratio = clamp(f.hp / T.fight.hp, 0, 1)
+	gui.set_size(hp, vmath.vector3(150 * ratio, 12, 0))
+	gui.set_color(hp, ratio > 0.35 and C.hp_ok or C.hp_bad)
+	gui.set_position(name, vmath.vector3(f.x, bar_y + 30, 0))
+end
+
+local function render(self)
+	local n = self.nodes
+	render_fighter(self.p1, n.p1_body, n.p1_head, n.p1_arrow, n.p1_hp_bg, n.p1_hp, n.p1_name)
+	render_fighter(self.p2, n.p2_body, n.p2_head, n.p2_arrow, n.p2_hp_bg, n.p2_hp, n.p2_name)
+
+	gui.set_text(n.timer, string.format("%d", math.max(0, math.ceil(self.timer))))
+	gui.set_text(n.status, self.status_text or "")
+	gui.set_color(n.status, self.phase == "result" and C.gold or C.text)
+
+	local dbg = string.format(
+		"FPS %d   angle %.1f / %.1f   y %.0f   g %s   k %.1f   c %.2f   jump %.0f   recoil %.0f",
+		math.floor(self.fps + 0.5), self.p1.angle, self.p2.angle, self.p1.y,
+		tostring(self.p1.grounded), T.lean.stiffness, T.lean.damping, T.jump.vx, T.attack.recoil
+	)
+	gui.set_text(n.debug, dbg)
+end
+
+local function check_result(self)
+	if self.phase ~= "fight" then return end
+	local p1_dead = self.p1.hp <= 0
+	local p2_dead = self.p2.hp <= 0
+	if p1_dead or p2_dead then
+		self.phase = "result"
+		self.result = p2_dead and "win" or "lose"
+		self.status_text = i18n.t(p2_dead and "you_win" or "you_lose") .. "\n" .. i18n.t("rematch")
+		poki.gameplay_stop()
+		audio.play(p2_dead and "win" or "lose", { gain = 0.9 })
+	elseif self.timer <= 0 then
+		self.phase = "result"
+		self.result = self.p1.hp >= self.p2.hp and "win" or "lose"
+		self.status_text = i18n.t(self.result == "win" and "you_win" or "you_lose") .. "\n" .. i18n.t("rematch")
+		poki.gameplay_stop()
+	end
+end
+
+function update(self, dt)
+	self.dt = math.min(dt, 0.05)
+	self.fps = self.fps * 0.9 + (1 / math.max(dt, 0.001)) * 0.1
+	if self.hit_flash > 0 then self.hit_flash = math.max(0, self.hit_flash - dt) end
+
+	if self.phase == "fight" and not self.paused then
+		self.jump_buffer = math.max(0, self.jump_buffer - dt)
+		self.attack_buffer = math.max(0, self.attack_buffer - dt)
+
+		if self.jump_buffer > 0 and self.p1.grounded and self.p1.toppled <= 0 then
+			lean.jump(self.p1, T)
+			self.jump_buffer = 0
+		end
+		if self.attack_buffer > 0 then
+			start_attack(self.p1)
+			self.attack_buffer = 0
+		end
+
+		step_fighter(self.p1, self.p2, self, dt)
+		step_fighter(self.p2, self.p1, self, dt)
+		if self.mode == "bot" then bot_step(self, dt) end
+		resolve_overlap(self.p1, self.p2)
+		self.timer = self.timer - dt
+		check_result(self)
+	end
+
+	render(self)
+end
+
+function on_input(self, action_id, action)
+	if action_id == hash("touch_multi") then
+		if action.pressed then
+			ensure_started(self)
+			local w = select(1, window.get_size())
+			if action.x < w * 0.5 then
+				self.jump_buffer = 0.12
+			else
+				self.attack_buffer = 0.12
+			end
+		end
+		return true
+	end
+
+	if action_id == hash("reset") then
+		if action.pressed then
+			reset(self)
+		end
+		return true
+	end
+
+	if action_id == hash("pause") then
+		if action.pressed then
+			self.paused = not self.paused
+			self.status_text = self.paused and i18n.t("paused") or ""
+			if self.paused then poki.gameplay_stop() else poki.gameplay_start() end
+		end
+		return true
+	end
+
+	if action_id == hash("mute") then
+		if action.pressed then
+			self.sound = not self.sound
+			audio.set_enabled(self.sound)
+		end
+		return true
+	end
+
+	-- Debug-тюнинг: Q/E — жёсткость, Z/X — демпфирование, C/V — прыжок, B/N — отдача.
+	if action.pressed then
+		local handled = true
+		if action_id == hash("k_minus") then T.lean.stiffness = clamp(T.lean.stiffness - 1, 4, 40)
+		elseif action_id == hash("k_plus") then T.lean.stiffness = clamp(T.lean.stiffness + 1, 4, 40)
+		elseif action_id == hash("c_minus") then T.lean.damping = clamp(T.lean.damping - 0.2, 0.4, 12)
+		elseif action_id == hash("c_plus") then T.lean.damping = clamp(T.lean.damping + 0.2, 0.4, 12)
+		elseif action_id == hash("j_minus") then T.jump.vx = clamp(T.jump.vx - 20, 80, 500)
+		elseif action_id == hash("j_plus") then T.jump.vx = clamp(T.jump.vx + 20, 80, 500)
+		elseif action_id == hash("r_minus") then T.attack.recoil = clamp(T.attack.recoil - 10, 0, 300)
+		elseif action_id == hash("r_plus") then T.attack.recoil = clamp(T.attack.recoil + 10, 0, 300)
+		else handled = false
+		end
+		if handled then return true end
+	end
+
+	if action_id == hash("jump") or action_id == hash("jump2") then
+		if action.pressed then
+			ensure_started(self)
+			self.jump_buffer = 0.12
+		end
+		return true
+	end
+	if action_id == hash("attack") or action_id == hash("attack2") then
+		if action.pressed then
+			ensure_started(self)
+			self.attack_buffer = 0.12
+		end
+		return true
+	end
+
+	return false
+end
+
+function on_message(self, message_id, message, sender)
+	if message_id == hash("reset") then
+		reset(self)
+	end
+end
