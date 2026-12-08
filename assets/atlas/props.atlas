@@ -1,0 +1,12 @@
+images {
+  image: "/assets/gen/sprites/cloud.png"
+}
+images {
+  image: "/assets/gen/sprites/tree_crown.png"
+}
+images {
+  image: "/assets/gen/sprites/wood.png"
+}
+images {
+  image: "/assets/gen/sprites/metal.png"
+}

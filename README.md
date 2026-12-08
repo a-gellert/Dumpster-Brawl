@@ -17,6 +17,8 @@ powershell -File tools/test.ps1               # LuaJIT unit tests
 powershell -File tools/smoke.ps1 -Steps "wait:5;shot:boot" -Size 1600x900
 powershell -File tools/smoke.ps1 -Poki -Steps "wait:5;shot:boot"
 powershell -File tools/package.ps1            # dist/dumpster-brawl-web.zip
+node tools/gen_sprites.js --preview captures/sprites   # weapons, body, props
+node tools/gen_faces.js                        # profile faces
 ```
 
 ## Current state (phase 1)
@@ -24,15 +26,22 @@ powershell -File tools/package.ps1            # dist/dumpster-brawl-web.zip
 - Menu, campaign (6 segments × 5 fights), shop and saved progress.
 - Mouse/touch buttons in menus; on-screen JUMP / ATTACK in a fight.
 - Six arena palettes and eight fighter profiles.
-- Driven lean spring with debug hotkeys:
-  - `Q`/`E` stiffness, `Z`/`X` damping, `C`/`V` jump power, `B`/`N` recoil.
-- Jump in the lean direction, charged attack, damage, knockback, topple, KO.
-- Bot opponent, local PvP first to 5.
+- Jump in the lean direction, spinning attack, damage, knockback, topple, KO.
+- Spin drains stamina; at zero the fighter is exhausted and cannot deal damage for a second.
+- Campaign AI approaches, jumps and spins; local PvP first to 5.
 - Poki SDK wrapper and mock, smoke with `-Poki`.
 - Six locations with pond/road ring-out edges.
-- Twelve weapons with drops, durability and pickup.
-- Hold attack to charge a heavy strike.
+- Twelve weapons with sprites, drops, durability and pickup.
+- Destructible bench, big prop and tree crown; debris and restore each round.
+- Living background: drifting clouds, dust motes, swaying tree, breathing fog.
 - Coins, 5 HP upgrades, 3 skins, save/load progress.
+
+## Sprite generation
+
+All art is procedural and deterministic: `tools/gen_sprites.js` writes weapons, the shaded
+fighter body, cloud, tree crown, wood and metal textures, then rebuilds
+`assets/atlas/weapons.atlas`, `body.atlas` and `props.atlas`. Generated PNGs are not edited by
+hand; change the generator and rerun. `tools/gen_faces.js` does the profile faces.
 
 ## Menus
 
@@ -51,8 +60,8 @@ powershell -File tools/package.ps1            # dist/dumpster-brawl-web.zip
 
 ## Controls
 
-- P1: `W` jump, `S` attack (hold to charge).
-- P2: `↑` jump, `↓` attack (hold to charge).
+- P1: `W` jump, hold `S` to spin the arm.
+- P2: `↑` jump, hold `↓` to spin the arm.
 - `R` rematch, `Esc` pause, `M` mute.
 
 ## Layout
@@ -62,7 +71,7 @@ main/          collection, main script, GUI scene and script, audio
 game/core/     lean, rng, combat (next), ai (next)
 game/data/     tuning, locales, content databases
 game/platform/ poki, save, i18n, audio, settings
-assets/        fonts, atlas, sprites, sfx
+assets/        fonts, atlas, generated sprites, sfx
 tools/         build, serve, test, smoke, package, web patch
 tests/         LuaJIT unit tests
 docs/          GDD and combat spec

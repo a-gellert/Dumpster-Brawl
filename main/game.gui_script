@@ -73,8 +73,15 @@ local function tex(pos, size, color, pivot, image)
 	return n
 end
 
-local function label(pos, text, scale, color, pivot)
-	local n = gui.new_text_node(pos, text)
+local function sprite(pos, size, atlas, frame, pivot)
+	local n = gui.new_box_node(pos, size)
+	gui.set_texture(n, atlas)
+	gui.play_flipbook(n, frame)
+	if pivot then gui.set_pivot(n, pivot) end
+	return n
+end
+
+local function label(pos, text, scale, color, pivot)	local n = gui.new_text_node(pos, text)
 	gui.set_font(n, "main")
 	gui.set_pivot(n, pivot or gui.PIVOT_CENTER)
 	gui.set_color(n, color or C.text)
@@ -305,9 +312,9 @@ function init(self)
 	n.fog = box(vmath.vector3(0, GROUND + 90, 0), vmath.vector3(W, 220, 0), C.fog, gui.PIVOT_SW)
 
 	n.clouds = {
-		{ node = tex(vmath.vector3(260, 720, 0), vmath.vector3(220, 80, 0), C.fog, gui.PIVOT_CENTER, "circle"), x = 260, y = 720, w = 220, h = 80, speed = 14, phase = 0 },
-		{ node = tex(vmath.vector3(760, 790, 0), vmath.vector3(150, 55, 0), C.fog, gui.PIVOT_CENTER, "circle"), x = 760, y = 790, w = 150, h = 55, speed = 8, phase = 2.1 },
-		{ node = tex(vmath.vector3(1240, 700, 0), vmath.vector3(260, 95, 0), C.fog, gui.PIVOT_CENTER, "circle"), x = 1240, y = 700, w = 260, h = 95, speed = 18, phase = 4.2 },
+		{ node = sprite(vmath.vector3(260, 720, 0), vmath.vector3(220, 80, 0), "props", "cloud", gui.PIVOT_CENTER), x = 260, y = 720, w = 220, h = 80, speed = 14, phase = 0 },
+		{ node = sprite(vmath.vector3(760, 790, 0), vmath.vector3(150, 55, 0), "props", "cloud", gui.PIVOT_CENTER), x = 760, y = 790, w = 150, h = 55, speed = 8, phase = 2.1 },
+		{ node = sprite(vmath.vector3(1240, 700, 0), vmath.vector3(260, 95, 0), "props", "cloud", gui.PIVOT_CENTER), x = 1240, y = 700, w = 260, h = 95, speed = 18, phase = 4.2 },
 	}
 	for _, c in ipairs(n.clouds) do gui.set_enabled(c.node, false) end
 	n.motes = {}
@@ -330,20 +337,28 @@ function init(self)
 	n.ground_line = box(vmath.vector3(0, GROUND + 8, 0), vmath.vector3(W, 3, 0), C.ground_line, gui.PIVOT_SW)
 
 	n.tree_trunk = box(vmath.vector3(120, GROUND, 0), vmath.vector3(28, 150, 0), C.trunk, gui.PIVOT_S)
-	n.tree_top = tex(vmath.vector3(120, GROUND + 200, 0), vmath.vector3(170, 170, 0), C.leaf, gui.PIVOT_CENTER, "circle")
+	n.tree_top = sprite(vmath.vector3(120, GROUND + 200, 0), vmath.vector3(170, 170, 0), "props", "tree_crown", gui.PIVOT_CENTER)
 	n.bench_leg_a = box(vmath.vector3(280, GROUND, 0), vmath.vector3(16, 64, 0), C.trunk, gui.PIVOT_S)
 	n.bench_leg_b = box(vmath.vector3(440, GROUND, 0), vmath.vector3(16, 64, 0), C.trunk, gui.PIVOT_S)
 	n.bench = box(vmath.vector3(250, GROUND + 62, 0), vmath.vector3(220, 18, 0), C.bench, gui.PIVOT_SW)
 	n.dumpster = box(vmath.vector3(1380, GROUND, 0), vmath.vector3(200, 130, 0), C.dumpster, gui.PIVOT_S)
 	n.dumpster_lid = box(vmath.vector3(1370, GROUND + 130, 0), vmath.vector3(220, 16, 0), C.ground_line, gui.PIVOT_SW)
+	for _, key in ipairs({ "bench", "bench_leg_a", "bench_leg_b", "tree_trunk" }) do
+		gui.set_texture(n[key], "props")
+		gui.play_flipbook(n[key], "wood")
+	end
+	for _, key in ipairs({ "dumpster", "dumpster_lid" }) do
+		gui.set_texture(n[key], "props")
+		gui.play_flipbook(n[key], "metal")
+	end
 
 	n.p1_body_outline = tex(vmath.vector3(0, 0, 0), vmath.vector3(122, 162, 0), C.outline, gui.PIVOT_S, "circle")
 	n.p1_arm_back = tex(vmath.vector3(0, 0, 0), vmath.vector3(18, 70, 0), C.p1, gui.PIVOT_N, "circle")
-	n.p1_body = tex(vmath.vector3(0, 0, 0), vmath.vector3(112, 152, 0), C.p1, gui.PIVOT_S, "circle")
+	n.p1_body = sprite(vmath.vector3(0, 0, 0), vmath.vector3(112, 152, 0), "body", "body", gui.PIVOT_S)
 	n.p1_head = tex(vmath.vector3(0, 0, 0), vmath.vector3(78, 78, 0), C.p1_head, gui.PIVOT_CENTER, "circle")
 	n.p1_arm_front = tex(vmath.vector3(0, 0, 0), vmath.vector3(22, 74, 0), C.p1, gui.PIVOT_N, "circle")
 	n.p1_hand = tex(vmath.vector3(0, 0, 0), vmath.vector3(22, 22, 0), C.p1_head, gui.PIVOT_CENTER, "circle")
-	n.p1_weapon = box(vmath.vector3(0, 0, 0), vmath.vector3(70, 16, 0), C.muted, gui.PIVOT_CENTER)
+	n.p1_weapon = sprite(vmath.vector3(0, 0, 0), vmath.vector3(70, 35, 0), "weapons", "w_bottle", gui.PIVOT_W)
 	gui.set_enabled(n.p1_weapon, false)
 	n.p1_arrow = box(vmath.vector3(0, 0, 0), vmath.vector3(52, 10, 0), C.gold, gui.PIVOT_CENTER)
 	n.p1_hp_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 18, 0), C.HP_BG, gui.PIVOT_W)
@@ -356,11 +371,11 @@ function init(self)
 
 	n.p2_body_outline = tex(vmath.vector3(0, 0, 0), vmath.vector3(122, 162, 0), C.outline, gui.PIVOT_S, "circle")
 	n.p2_arm_back = tex(vmath.vector3(0, 0, 0), vmath.vector3(18, 70, 0), C.p2, gui.PIVOT_N, "circle")
-	n.p2_body = tex(vmath.vector3(0, 0, 0), vmath.vector3(112, 152, 0), C.p2, gui.PIVOT_S, "circle")
+	n.p2_body = sprite(vmath.vector3(0, 0, 0), vmath.vector3(112, 152, 0), "body", "body", gui.PIVOT_S)
 	n.p2_head = tex(vmath.vector3(0, 0, 0), vmath.vector3(78, 78, 0), C.p2_head, gui.PIVOT_CENTER, "circle")
 	n.p2_arm_front = tex(vmath.vector3(0, 0, 0), vmath.vector3(22, 74, 0), C.p2, gui.PIVOT_N, "circle")
 	n.p2_hand = tex(vmath.vector3(0, 0, 0), vmath.vector3(22, 22, 0), C.p2_head, gui.PIVOT_CENTER, "circle")
-	n.p2_weapon = box(vmath.vector3(0, 0, 0), vmath.vector3(70, 16, 0), C.muted, gui.PIVOT_CENTER)
+	n.p2_weapon = sprite(vmath.vector3(0, 0, 0), vmath.vector3(70, 35, 0), "weapons", "w_bottle", gui.PIVOT_W)
 	gui.set_enabled(n.p2_weapon, false)
 	n.p2_arrow = box(vmath.vector3(0, 0, 0), vmath.vector3(52, 10, 0), C.gold, gui.PIVOT_CENTER)
 	n.p2_hp_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 18, 0), C.HP_BG, gui.PIVOT_W)
@@ -960,7 +975,7 @@ local function spawn_drop(self)
 		x = rng.range(self.rng, 840, 1100)
 	end
 	self.drop_side = -self.drop_side
-	local node = box(vmath.vector3(x, GROUND + 140, 0), vmath.vector3(34, 34, 0), C.gold, gui.PIVOT_CENTER)
+	local node = sprite(vmath.vector3(x, GROUND + 140, 0), vmath.vector3(52, 26, 0), "weapons", "w_" .. id, gui.PIVOT_CENTER)
 	table.insert(self.drops, { x = x, weapon = id, t = 1.5, landed = false, node = node })
 end
 
@@ -991,9 +1006,7 @@ local function update_drops(self, dt)
 			gui.set_scale(d.node, vmath.vector3(s, s, 1))
 			if d.t <= 0 then
 				d.landed = true
-				local w = weapons.get(d.weapon)
-				gui.set_color(d.node, vmath.vector4(w.color[1], w.color[2], w.color[3], 1))
-				gui.set_size(d.node, vmath.vector3(44, 20, 0))
+				gui.set_size(d.node, vmath.vector3(72, 36, 0))
 				gui.set_scale(d.node, vmath.vector3(1, 1, 1))
 			end
 		end
@@ -1018,14 +1031,18 @@ local function render_weapon(f, node)
 		return
 	end
 	gui.set_enabled(node, true)
-	gui.set_color(node, vmath.vector4(w.color[1], w.color[2], w.color[3], 1))
+	gui.play_flipbook(node, "w_" .. f.weapon)
+	gui.set_color(node, vmath.vector4(1, 1, 1, 1))
 	local sc = f.scale or 1
-	gui.set_size(node, vmath.vector3(w.length * sc, w.thickness * sc, 0))
+	local wlen = w.length * sc * 1.3
+	gui.set_size(node, vmath.vector3(wlen, wlen * 0.5, 0))
 	local hx = f.hand_x or f.x
 	local hy = f.hand_y or f.y
 	gui.set_position(node, vmath.vector3(hx, hy, 0))
 	local arm = f.arm_front or 24
-	gui.set_rotation(node, vmath.vector3(0, 0, -f.facing * (55 - arm)))
+	local theta = -(55 - arm)
+	if f.facing < 0 then theta = 180 - theta end
+	gui.set_rotation(node, vmath.vector3(0, 0, theta))
 end
 
 local function start_spin(f)

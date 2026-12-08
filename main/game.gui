@@ -11,5 +11,17 @@ textures {
   name: "heads"
   texture: "/assets/atlas/heads.atlas"
 }
+textures {
+  name: "weapons"
+  texture: "/assets/atlas/weapons.atlas"
+}
+textures {
+  name: "body"
+  texture: "/assets/atlas/body.atlas"
+}
+textures {
+  name: "props"
+  texture: "/assets/atlas/props.atlas"
+}
 material: "/builtins/materials/gui.material"
 max_nodes: 1024

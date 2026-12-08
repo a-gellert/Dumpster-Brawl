@@ -1,0 +1,36 @@
+images {
+  image: "/assets/gen/sprites/w_bottle.png"
+}
+images {
+  image: "/assets/gen/sprites/w_cane.png"
+}
+images {
+  image: "/assets/gen/sprites/w_sausage.png"
+}
+images {
+  image: "/assets/gen/sprites/w_plunger.png"
+}
+images {
+  image: "/assets/gen/sprites/w_rolling_pin.png"
+}
+images {
+  image: "/assets/gen/sprites/w_keyboard.png"
+}
+images {
+  image: "/assets/gen/sprites/w_shovel.png"
+}
+images {
+  image: "/assets/gen/sprites/w_rake.png"
+}
+images {
+  image: "/assets/gen/sprites/w_scooter.png"
+}
+images {
+  image: "/assets/gen/sprites/w_avoska.png"
+}
+images {
+  image: "/assets/gen/sprites/w_cardboard.png"
+}
+images {
+  image: "/assets/gen/sprites/w_dumbbell.png"
+}
