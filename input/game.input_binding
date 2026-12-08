@@ -19,6 +19,10 @@ key_trigger {
   action: "reset"
 }
 key_trigger {
+  input: KEY_P
+  action: "mode"
+}
+key_trigger {
   input: KEY_ESC
   action: "pause"
 }
