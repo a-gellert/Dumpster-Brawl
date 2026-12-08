@@ -28,11 +28,13 @@ return {
 		charge_knockback = 0.5,
 		charge_windup = 0.4,
 		charge_recovery = 0.5,
+		arm_swing = 700,
 	},
 	hit = {
 		impulse = 120,
 		topple_angle = 15,
 		stun = 1.5,
+		ragdoll = 0.55,
 	},
 	fight = {
 		hp = 100,

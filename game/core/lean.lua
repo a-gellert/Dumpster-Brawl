@@ -27,6 +27,13 @@ function M.new(t, angle)
 		attack_power = 0,
 		charging = false,
 		charge = 0,
+		arm_front = 15,
+		arm_front_v = 0,
+		arm_back = -15,
+		arm_back_v = 0,
+		head_lag = 0,
+		head_lag_v = 0,
+		ragdoll = 0,
 		toppled = 0,
 		weapon = nil,
 		bot_timer = 0,
@@ -45,8 +52,17 @@ function M.step(s, dt, t)
 	end
 	local acc = -t.lean.stiffness * (s.angle - target) - t.lean.damping * s.ang_vel
 	s.ang_vel = s.ang_vel + acc * dt
-	local limit = t.lean.hard_limit or (t.lean.max_angle * 2)
+	local limit = ((s.ragdoll or 0) > 0 or (s.toppled or 0) > 0) and 70 or (t.lean.hard_limit or (t.lean.max_angle * 2))
 	s.angle = clamp(s.angle + s.ang_vel * dt, -limit, limit)
+
+	local damp = (s.ragdoll or 0) > 0 and 2.5 or 8
+	local k = 90
+	s.arm_front_v = s.arm_front_v + (-k * (s.arm_front - 30) - damp * s.arm_front_v) * dt
+	s.arm_front = clamp(s.arm_front + s.arm_front_v * dt, -120, 160)
+	s.arm_back_v = s.arm_back_v + (-k * (s.arm_back + 25) - damp * s.arm_back_v) * dt
+	s.arm_back = clamp(s.arm_back + s.arm_back_v * dt, -160, 120)
+	s.head_lag_v = s.head_lag_v + (-60 * s.head_lag - damp * s.head_lag_v) * dt
+	s.head_lag = clamp(s.head_lag + s.head_lag_v * dt, -40, 40)
 end
 
 function M.jump(s, t)
@@ -79,18 +95,29 @@ end
 function M.on_attack(s, t)
 	s.ang_vel = s.ang_vel - s.facing * t.attack.recoil
 	s.vx = (s.vx or 0) - s.facing * (t.attack.recoil_push or 0)
+	s.arm_front_v = s.arm_front_v + (t.attack.arm_swing or 700)
+	s.arm_back_v = s.arm_back_v - (t.attack.arm_swing or 700) * 0.35
+	s.head_lag_v = s.head_lag_v - 40
 end
 
 function M.on_hit(s, dir, t)
 	s.ang_vel = s.ang_vel + dir * t.hit.impulse
+	s.arm_front_v = s.arm_front_v + dir * 320
+	s.arm_back_v = s.arm_back_v - dir * 280
+	s.head_lag_v = s.head_lag_v + dir * 220
+	s.ragdoll = math.max(s.ragdoll or 0, t.hit.ragdoll or 0.55)
 	if math.abs(s.angle) > t.hit.topple_angle then
 		s.toppled = t.hit.stun
+		s.ragdoll = math.max(s.ragdoll, t.hit.stun)
 	end
 end
 
 function M.tick_status(s, dt)
 	if s.toppled > 0 then
 		s.toppled = math.max(0, s.toppled - dt)
+	end
+	if (s.ragdoll or 0) > 0 then
+		s.ragdoll = math.max(0, s.ragdoll - dt)
 	end
 end
 
