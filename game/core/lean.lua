@@ -21,20 +21,18 @@ function M.new(t, angle)
 		vy = 0,
 		facing = 1,
 		hp = t.fight.hp,
-		attack = "idle",
-		attack_t = 0,
-		hit_done = false,
-		attack_power = 0,
-		charging = false,
-		charge = 0,
-		arm_front = 15,
-		arm_front_v = 0,
-		arm_back = -15,
-		arm_back_v = 0,
+		spinning = false,
+		hit_cd = 0,
+		spin_hold = 0,
+		spin_cd = 0,
 		spin_screen = 1,
 		spin_dir = 1,
 		stamina = (t.stamina and t.stamina.max) or 100,
 		exhausted = 0,
+		arm_front = 15,
+		arm_front_v = 0,
+		arm_back = -15,
+		arm_back_v = 0,
 		head_lag = 0,
 		head_lag_v = 0,
 		ragdoll = 0,
@@ -61,24 +59,21 @@ function M.step(s, dt, t)
 
 	local damp = (s.ragdoll or 0) > 0 and 2.5 or 8
 	local k = 90
+	if (s.toppled or 0) > 0 then s.spinning = false end
 	local st = t.stamina
 	if st then
-		if s.charging then
+		if s.spinning then
 			s.stamina = math.max(0, (s.stamina or st.max) - (st.drain or 45) * dt)
 			if s.stamina <= 0 then
-				s.charging = false
-				s.charge = 0
+				s.spinning = false
 				s.exhausted = st.exhaust_time or 1
 			end
 		elseif (s.exhausted or 0) <= 0 then
 			s.stamina = math.min(st.max, (s.stamina or st.max) + (st.regen or 24) * dt)
 		end
 	end
-	if s.charging then
-		local lo = t.attack.spin_min or 620
-		local hi = t.attack.spin_max or 1180
-		local spin = lo + (hi - lo) * clamp((s.charge or 0) / (t.attack.charge_time or 1), 0, 1)
-		s.arm_front_v = (s.spin_dir or 1) * spin
+	if s.spinning then
+		s.arm_front_v = (s.spin_dir or 1) * (t.attack.spin_speed or 900)
 		s.arm_front = s.arm_front + s.arm_front_v * dt
 		if s.arm_front > 180 then s.arm_front = s.arm_front - 360 end
 		if s.arm_front < -180 then s.arm_front = s.arm_front + 360 end
@@ -119,15 +114,6 @@ function M.on_land(s, t)
 	s.launch_angle = nil
 end
 
-function M.on_attack(s, t)
-	s.ang_vel = s.ang_vel - s.facing * t.attack.recoil
-	s.vx = (s.vx or 0) - s.facing * (t.attack.recoil_push or 0)
-	local dir = s.spin_dir or 1
-	s.arm_front_v = s.arm_front_v + dir * (t.attack.arm_swing or 700) * 0.7
-	s.arm_back_v = s.arm_back_v - dir * (t.attack.arm_swing or 700) * 0.25
-	s.head_lag_v = s.head_lag_v - 40
-end
-
 function M.on_hit(s, dir, t)
 	s.ang_vel = s.ang_vel + dir * t.hit.impulse
 	s.arm_front_v = s.arm_front_v + dir * 320
@@ -149,6 +135,12 @@ function M.tick_status(s, dt)
 	end
 	if (s.exhausted or 0) > 0 then
 		s.exhausted = math.max(0, s.exhausted - dt)
+	end
+	if (s.hit_cd or 0) > 0 then
+		s.hit_cd = math.max(0, s.hit_cd - dt)
+	end
+	if (s.spin_cd or 0) > 0 then
+		s.spin_cd = math.max(0, s.spin_cd - dt)
 	end
 end
 

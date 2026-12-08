@@ -86,14 +86,13 @@ s.angle = T.hit.topple_angle + 1
 lean.on_hit(s, 1, T)
 if not (s.toppled > 0) then error("strong lean should topple") end
 
--- charge spins the arm, and the spin direction flips on the next charge
+-- spinning turns the arm, and the direction flips on the next spin
 s = lean.new(T)
-s.charging = true
-s.charge = T.attack.charge_time
+s.spinning = true
 s.spin_dir = 1
 local a0 = s.arm_front
 lean.step(s, 0.02, T)
-if not (s.arm_front > a0) then error("charge should spin the arm one way") end
+if not (s.arm_front > a0) then error("spin should turn the arm one way") end
 s.spin_dir = -1
 local a1 = s.arm_front
 lean.step(s, 0.02, T)
@@ -108,14 +107,14 @@ eq(s.toppled, 0, "topple ended")
 
 -- stamina drains during a spin, and empty stamina blocks damage for a second
 s = lean.new(T)
-s.charging = true
+s.spinning = true
 local guard = 0
-while s.charging and guard < 1000 do
+while s.spinning and guard < 1000 do
 	lean.step(s, 1 / 60, T)
 	lean.tick_status(s, 1 / 60)
 	guard = guard + 1
 end
-if s.charging then error("charge did not exhaust stamina") end
+if s.spinning then error("spin did not exhaust stamina") end
 if s.stamina > 0.001 then error("stamina should be empty") end
 if not (s.exhausted > 0) then error("exhausted timer should start") end
 if lean.can_damage(s) then error("exhausted fighter should not deal damage") end
