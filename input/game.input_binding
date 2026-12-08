@@ -91,7 +91,7 @@ key_trigger {
 }
 mouse_trigger {
   input: MOUSE_BUTTON_1
-  action: "attack"
+  action: "click"
 }
 touch_trigger {
   input: TOUCH_MULTI

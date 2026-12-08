@@ -36,6 +36,8 @@ local C = {
 	dumpster = vmath.vector4(0.22, 0.42, 0.35, 1),
 	water = vmath.vector4(0.14, 0.34, 0.55, 1),
 	road = vmath.vector4(0.10, 0.10, 0.12, 1),
+	btn = vmath.vector4(0.18, 0.16, 0.24, 1),
+	btn_text = vmath.vector4(0.96, 0.93, 0.86, 1),
 }
 
 local function clamp(v, lo, hi)
@@ -69,6 +71,15 @@ local function label(pos, text, scale, color, pivot)
 	return n
 end
 
+local function make_button(self, key, x, y, w, h, text, cb)
+	local box_node = box(vmath.vector3(x, y, 0), vmath.vector3(w, h, 0), C.btn, gui.PIVOT_CENTER)
+	local label_node = label(vmath.vector3(x, y, 0), text, 1.0, C.btn_text)
+	self.buttons[key] = { box = box_node, label = label_node, cb = cb, enabled = false, text = text }
+	gui.set_enabled(box_node, false)
+	gui.set_enabled(label_node, false)
+	return self.buttons[key]
+end
+
 local function new_fighter(x, facing, color, head_color, max_hp)
 	local f = lean.new(T)
 	f.x = x
@@ -86,6 +97,7 @@ end
 function init(self)
 	msg.post(".", "acquire_input_focus")
 	self.nodes = {}
+	self.buttons = {}
 	self.fps = 60
 	self.p1_jump_buffer = 0
 	self.p1_attack_buffer = 0
@@ -167,6 +179,34 @@ function init(self)
 	n.status = label(vmath.vector3(W * 0.5, H * 0.62, 0), "", 2.0, C.gold)
 	n.hint = label(vmath.vector3(W * 0.5, 74, 0), "P1: W jump / S attack     P2: UP jump / DOWN attack     P: bot / PvP     R: rematch", 0.72, C.muted)
 	n.debug = label(vmath.vector3(24, 26, 0), "", 0.62, C.muted, gui.PIVOT_SW)
+
+	make_button(self, "menu_campaign", 800, 500, 460, 70, i18n.t("campaign"), function(s) show_screen(s, "campaign") end)
+	make_button(self, "menu_pvp", 800, 400, 460, 70, i18n.t("menu_pvp"), function(s) start_pvp(s) end)
+	make_button(self, "menu_shop", 800, 300, 460, 70, i18n.t("shop"), function(s) show_screen(s, "shop") end)
+
+	make_button(self, "camp_fight", 800, 380, 460, 70, i18n.t("fight_btn"), function(s) start_campaign_fight(s) end)
+	make_button(self, "camp_shop", 800, 290, 460, 70, i18n.t("shop"), function(s) show_screen(s, "shop") end)
+	make_button(self, "camp_back", 800, 200, 460, 70, i18n.t("back_btn"), function(s) show_screen(s, "menu") end)
+
+	make_button(self, "result_next", 800, 380, 460, 70, i18n.t("next_btn"), function(s) result_confirm(s) end)
+	make_button(self, "result_menu", 800, 290, 460, 70, i18n.t("menu_btn"), function(s) show_screen(s, "menu") end)
+
+	make_button(self, "shop_hp", 1130, 600, 340, 64, i18n.t("hp_up"), function(s)
+		if economy.buy_hp(s.progress) then progress.save(s.progress) end
+	end)
+	make_button(self, "shop_skin1", 1130, 510, 340, 64, i18n.t("skin_default"), function(s) select_skin(s, "default") end)
+	make_button(self, "shop_skin2", 1130, 420, 340, 64, i18n.t("skin_blue"), function(s) select_skin(s, "blue") end)
+	make_button(self, "shop_skin3", 1130, 330, 340, 64, i18n.t("skin_green"), function(s) select_skin(s, "green") end)
+	make_button(self, "shop_back", 1130, 210, 340, 64, i18n.t("back_btn"), function(s) show_screen(s, "menu") end)
+
+	n.touch_jump = box(vmath.vector3(170, 100, 0), vmath.vector3(280, 100, 0), C.btn, gui.PIVOT_CENTER)
+	n.touch_jump_label = label(vmath.vector3(170, 100, 0), i18n.t("jump_btn"), 1.2, C.btn_text)
+	n.touch_attack = box(vmath.vector3(1430, 100, 0), vmath.vector3(280, 100, 0), C.btn, gui.PIVOT_CENTER)
+	n.touch_attack_label = label(vmath.vector3(1430, 100, 0), i18n.t("attack_btn"), 1.2, C.btn_text)
+	gui.set_enabled(n.touch_jump, false)
+	gui.set_enabled(n.touch_jump_label, false)
+	gui.set_enabled(n.touch_attack, false)
+	gui.set_enabled(n.touch_attack_label, false)
 
 	reset_round(self)
 	show_screen(self, "menu")
@@ -256,10 +296,57 @@ function clear_drops(self)
 	self.drops = {}
 end
 
+function set_buttons(self, screen)
+	local map = {
+		menu = { "menu_campaign", "menu_pvp", "menu_shop" },
+		campaign = { "camp_fight", "camp_shop", "camp_back" },
+		result = { "result_next", "result_menu" },
+		shop = { "shop_hp", "shop_skin1", "shop_skin2", "shop_skin3", "shop_back" },
+	}
+	local active = {}
+	for _, key in ipairs(map[screen] or {}) do active[key] = true end
+	if screen == "campaign" and self.progress and self.progress.completed then
+		active["camp_fight"] = nil
+	end
+	for key, b in pairs(self.buttons) do
+		local on = active[key] == true
+		b.enabled = on
+		gui.set_enabled(b.box, on)
+		gui.set_enabled(b.label, on)
+	end
+end
+
+function set_touch_visible(self, on)
+	local n = self.nodes
+	gui.set_enabled(n.touch_jump, on)
+	gui.set_enabled(n.touch_jump_label, on)
+	gui.set_enabled(n.touch_attack, on)
+	gui.set_enabled(n.touch_attack_label, on)
+end
+
+function button_at(self, x, y)
+	for _, b in pairs(self.buttons) do
+		if b.enabled and gui.pick_node(b.box, x, y) then return b end
+	end
+	return nil
+end
+
+function result_confirm(self)
+	if self.last_result == "win" and not self.campaign_done then
+		start_campaign_fight(self)
+	elseif self.last_result == "lose" then
+		start_campaign_fight(self)
+	else
+		show_screen(self, "menu")
+	end
+end
+
 function show_screen(self, name)
 	self.screen = name
 	local fighting = (name == "fight" or name == "result")
 	set_fight_visible(self, fighting)
+	set_buttons(self, name)
+	set_touch_visible(self, name == "fight")
 	if not fighting then clear_drops(self) end
 	if name == "fight" then self.status_text = "" end
 end
@@ -342,18 +429,21 @@ function update_screen_text(self)
 	local p = self.progress
 	local s = self.screen
 	if s == "fight" then
+		gui.set_position(n.status, vmath.vector3(W * 0.5, 558, 0))
 		gui.set_text(n.status, self.status_text or "")
 		gui.set_scale(n.status, vmath.vector3(2, 2, 1))
 		gui.set_color(n.status, self.phase == "result" and C.gold or C.text)
 		gui.set_text(n.hint, "P1: W jump / S attack (hold to charge)   P2: UP / DOWN   BACKSPACE: menu")
 	elseif s == "menu" then
+		gui.set_position(n.status, vmath.vector3(W * 0.5, 680, 0))
 		gui.set_text(n.status, i18n.t("menu_campaign") .. "\n" .. i18n.t("menu_pvp") .. "\n" .. i18n.t("menu_shop"))
-		gui.set_scale(n.status, vmath.vector3(1.6, 1.6, 1))
+		gui.set_scale(n.status, vmath.vector3(1.5, 1.5, 1))
 		gui.set_color(n.status, C.gold)
 		gui.set_text(n.hint, "1 / 2 / 3")
 	elseif s == "campaign" then
 		local seg = campaign_db.segments[p.segment]
 		local opp = seg and seg.opponent or "-"
+		gui.set_position(n.status, vmath.vector3(W * 0.5, 680, 0))
 		if p.completed then
 			gui.set_text(n.status, i18n.t("complete") .. "\n" .. i18n.t("back"))
 		else
@@ -365,10 +455,11 @@ function update_screen_text(self)
 				i18n.t("confirm"), i18n.t("back")
 			))
 		end
-		gui.set_scale(n.status, vmath.vector3(1.0, 1.0, 1))
+		gui.set_scale(n.status, vmath.vector3(0.9, 0.9, 1))
 		gui.set_color(n.status, C.text)
 		gui.set_text(n.hint, "3 - SHOP   BACKSPACE - MENU")
 	elseif s == "shop" then
+		gui.set_position(n.status, vmath.vector3(480, 560, 0))
 		local cost = economy.hp_cost(p.hp_level)
 		local lines = {
 			i18n.t("shop"),
@@ -381,10 +472,11 @@ function update_screen_text(self)
 			i18n.t("back"),
 		}
 		gui.set_text(n.status, table.concat(lines, "\n"))
-		gui.set_scale(n.status, vmath.vector3(0.95, 0.95, 1))
+		gui.set_scale(n.status, vmath.vector3(0.85, 0.85, 1))
 		gui.set_color(n.status, C.text)
 		gui.set_text(n.hint, "")
 	elseif s == "result" then
+		gui.set_position(n.status, vmath.vector3(W * 0.5, 680, 0))
 		local extra = i18n.t("next")
 		if self.last_result == "lose" then
 			extra = i18n.t("retry")
@@ -392,11 +484,25 @@ function update_screen_text(self)
 			extra = i18n.t("complete")
 		end
 		gui.set_text(n.status, (self.status_text or "") .. "\n" .. extra)
-		gui.set_scale(n.status, vmath.vector3(1.6, 1.6, 1))
+		gui.set_scale(n.status, vmath.vector3(1.5, 1.5, 1))
 		gui.set_color(n.status, C.gold)
 		gui.set_text(n.hint, i18n.t("back"))
 	end
 	gui.set_text(n.coins, i18n.t("coins") .. ": " .. p.coins)
+
+	if self.buttons.shop_hp then
+		local cost = economy.hp_cost(p.hp_level)
+		gui.set_text(self.buttons.shop_hp.label, i18n.t("hp_up") .. (cost and (" " .. cost) or (" " .. i18n.t("owned"))))
+	end
+	if self.buttons.result_next then
+		local txt = i18n.t("next_btn")
+		if self.last_result == "lose" then
+			txt = i18n.t("retry_btn")
+		elseif self.campaign_done then
+			txt = i18n.t("menu_btn")
+		end
+		gui.set_text(self.buttons.result_next.label, txt)
+	end
 end
 
 local function spawn_drop(self)
@@ -844,6 +950,14 @@ function update(self, dt)
 end
 
 function on_input(self, action_id, action)
+	if self.screen ~= "fight" and (action_id == hash("click") or action_id == hash("touch_multi")) then
+		if action.pressed then
+			local b = button_at(self, action.x, action.y)
+			if b then b.cb(self) end
+		end
+		return true
+	end
+
 	if self.screen ~= "fight" then
 		if not action.pressed then return false end
 		local s = self.screen
@@ -866,13 +980,7 @@ function on_input(self, action_id, action)
 			if action_id == hash("back") then show_screen(self, "menu"); return true end
 		elseif s == "result" then
 			if action_id == hash("confirm") then
-				if self.last_result == "win" and not self.campaign_done then
-					start_campaign_fight(self)
-				elseif self.last_result == "lose" then
-					start_campaign_fight(self)
-				else
-					show_screen(self, "menu")
-				end
+				result_confirm(self)
 				return true
 			end
 			if action_id == hash("back") then show_screen(self, "menu"); return true end

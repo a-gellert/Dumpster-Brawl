@@ -22,6 +22,7 @@ powershell -File tools/package.ps1            # dist/dumpster-brawl-web.zip
 ## Current state (phase 1)
 
 - Menu, campaign (6 segments × 5 fights), shop and saved progress.
+- Mouse/touch buttons in menus; on-screen JUMP / ATTACK in a fight.
 - Arena, ground, two roly-poly placeholders.
 - Driven lean spring with debug hotkeys:
   - `Q`/`E` stiffness, `Z`/`X` damping, `C`/`V` jump power, `B`/`N` recoil.
