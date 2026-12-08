@@ -27,6 +27,8 @@ powershell -File tools/package.ps1            # dist/dumpster-brawl-web.zip
 - Jump in the lean direction, attack, damage, knockback, topple, KO.
 - Bot opponent, local PvP controls reserved.
 - Poki SDK wrapper and mock, smoke with `-Poki`.
+- Park arena with pond/road ring-out edges.
+- Six weapons with drops, durability and pickup.
 
 ## Controls
 

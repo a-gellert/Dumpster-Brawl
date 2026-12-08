@@ -357,7 +357,7 @@ local function step_fighter(f, other, self, dt)
 		if math.abs(f.vx) < 4 then f.vx = 0 end
 	end
 
-	if f.x < -80 or f.x > W + 80 then
+	if f.x < 90 or f.x > W - 90 then
 		f.hp = 0
 		f.falling = true
 	end
