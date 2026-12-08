@@ -24,6 +24,7 @@ node tools/gen_faces.js --preview captures/sprites   # profile faces
 ## Current state (phase 1)
 
 - Menu, campaign (6 segments × 5 fights), shop and saved progress.
+- Big PLAY button starts the next campaign fight in one click; fighter selection and shop are optional.
 - Mouse/touch buttons in menus; on-screen JUMP / ATTACK in a fight.
 - Six arena palettes; eight fighters with shaded profile faces and two-segment arms.
 - Jump in the lean direction, spinning attack, damage, knockback, topple, KO.
