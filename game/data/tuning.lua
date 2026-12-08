@@ -18,6 +18,7 @@ return {
 		active = 0.08,
 		recovery = 0.25,
 		recoil = 90,
+		recoil_push = 120,
 		range = 170,
 		damage = 8,
 		knockback = 220,

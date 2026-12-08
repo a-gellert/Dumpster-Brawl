@@ -31,6 +31,8 @@ local C = {
 	leaf = vmath.vector4(0.24, 0.55, 0.32, 1),
 	bench = vmath.vector4(0.55, 0.35, 0.20, 1),
 	dumpster = vmath.vector4(0.22, 0.42, 0.35, 1),
+	water = vmath.vector4(0.14, 0.34, 0.55, 1),
+	road = vmath.vector4(0.10, 0.10, 0.12, 1),
 }
 
 local function clamp(v, lo, hi)
@@ -100,6 +102,8 @@ function init(self)
 	local n = self.nodes
 	n.bg = box(vmath.vector3(0, 0, 0), vmath.vector3(W, H, 0), C.bg, gui.PIVOT_SW)
 	n.fog = box(vmath.vector3(0, GROUND + 90, 0), vmath.vector3(W, 220, 0), C.fog, gui.PIVOT_SW)
+	n.pond = box(vmath.vector3(0, 0, 0), vmath.vector3(100, GROUND, 0), C.water, gui.PIVOT_SW)
+	n.road = box(vmath.vector3(W - 100, 0, 0), vmath.vector3(100, GROUND, 0), C.road, gui.PIVOT_SW)
 	n.ground = box(vmath.vector3(0, GROUND, 0), vmath.vector3(W, 8, 0), C.ground, gui.PIVOT_SW)
 	n.ground_line = box(vmath.vector3(0, GROUND + 8, 0), vmath.vector3(W, 3, 0), C.ground_line, gui.PIVOT_SW)
 
@@ -279,9 +283,15 @@ local function try_hit(attacker, defender, self)
 	if dx * attacker.facing < -8 then return end
 	if math.abs(defender.y - attacker.y) > 150 then return end
 
-	defender.hp = math.max(0, defender.hp - st.damage)
-	defender.x = clamp(defender.x + attacker.facing * 26, T.arena.min_x, T.arena.max_x)
-	defender.vx = attacker.facing * st.knockback
+	local dmg = st.damage
+	local kb = st.knockback
+	if not defender.grounded then
+		dmg = math.floor(dmg * 1.2)
+		kb = kb * 1.5
+	end
+	defender.hp = math.max(0, defender.hp - dmg)
+	defender.x = defender.x + attacker.facing * 26
+	defender.vx = attacker.facing * kb
 	lean.on_hit(defender, attacker.facing, T)
 	weapons.consume(attacker)
 	defender.flash = 0.08
@@ -347,7 +357,10 @@ local function step_fighter(f, other, self, dt)
 		if math.abs(f.vx) < 4 then f.vx = 0 end
 	end
 
-	f.x = clamp(f.x, T.arena.min_x, T.arena.max_x)
+	if f.x < -80 or f.x > W + 80 then
+		f.hp = 0
+		f.falling = true
+	end
 	step_attack(f, other, self)
 end
 
@@ -397,8 +410,8 @@ local function resolve_overlap(p1, p2)
 	if math.abs(dx) >= min then return end
 	local push = (min - math.abs(dx)) * 0.2
 	local s = dx >= 0 and 1 or -1
-	p1.x = clamp(p1.x - s * push, T.arena.min_x, T.arena.max_x)
-	p2.x = clamp(p2.x + s * push, T.arena.min_x, T.arena.max_x)
+	p1.x = p1.x - s * push
+	p2.x = p2.x + s * push
 end
 
 local function render_fighter(f, body, head, arrow, hp_bg, hp, lean_bg, lean_marker, name)

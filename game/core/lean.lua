@@ -74,6 +74,7 @@ end
 
 function M.on_attack(s, t)
 	s.ang_vel = s.ang_vel - s.facing * t.attack.recoil
+	s.vx = (s.vx or 0) - s.facing * (t.attack.recoil_push or 0)
 end
 
 function M.on_hit(s, dir, t)
