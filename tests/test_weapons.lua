@@ -28,7 +28,8 @@ eq(bare.damage, T.attack.damage, "fist damage")
 eq(bare.range, T.attack.range, "fist range")
 
 local r = rng.new(42)
-for i = 1, 20 do
+if #weapons.ids ~= 12 then error("expected 12 weapons, got " .. #weapons.ids) end
+for i = 1, 40 do
 	local id = weapons.random_id(r)
 	if not weapons.get(id) then error("random weapon is unknown: " .. tostring(id)) end
 end

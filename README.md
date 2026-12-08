@@ -23,14 +23,14 @@ powershell -File tools/package.ps1            # dist/dumpster-brawl-web.zip
 
 - Menu, campaign (6 segments × 5 fights), shop and saved progress.
 - Mouse/touch buttons in menus; on-screen JUMP / ATTACK in a fight.
-- Arena, ground, two roly-poly placeholders.
+- Six arena palettes and eight fighter profiles.
 - Driven lean spring with debug hotkeys:
   - `Q`/`E` stiffness, `Z`/`X` damping, `C`/`V` jump power, `B`/`N` recoil.
 - Jump in the lean direction, charged attack, damage, knockback, topple, KO.
 - Bot opponent, local PvP first to 5.
 - Poki SDK wrapper and mock, smoke with `-Poki`.
-- Park arena with pond/road ring-out edges.
-- Six weapons with drops, durability and pickup.
+- Six locations with pond/road ring-out edges.
+- Twelve weapons with drops, durability and pickup.
 - Hold attack to charge a heavy strike.
 - Coins, 5 HP upgrades, 3 skins, save/load progress.
 

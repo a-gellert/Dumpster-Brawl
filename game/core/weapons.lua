@@ -5,7 +5,10 @@ local rng = require("game.core.rng")
 
 local M = {}
 
-M.ids = { "bottle", "cane", "sausage", "plunger", "rolling_pin", "keyboard" }
+M.ids = {
+	"bottle", "cane", "sausage", "plunger", "rolling_pin", "keyboard",
+	"shovel", "rake", "scooter", "avoska", "cardboard", "dumbbell",
+}
 
 function M.get(id)
 	return DB[id]

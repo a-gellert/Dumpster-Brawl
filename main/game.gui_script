@@ -6,6 +6,8 @@ local weapons = require("game.core.weapons")
 local progress = require("game.meta.progress")
 local economy = require("game.meta.economy")
 local campaign_db = require("game.data.campaign_db")
+local fighters_db = require("game.data.fighters_db")
+local arenas_db = require("game.data.arenas_db")
 local T = require("game.data.tuning")
 local i18n = require("game.platform.i18n")
 local poki = require("game.platform.poki")
@@ -46,6 +48,10 @@ local function clamp(v, lo, hi)
 	return v
 end
 
+local function c4(t)
+	return vmath.vector4(t[1], t[2], t[3], 1)
+end
+
 local function box(pos, size, color, pivot)
 	local n = gui.new_box_node(pos, size)
 	gui.set_color(n, color)
@@ -80,7 +86,7 @@ local function make_button(self, key, x, y, w, h, text, cb)
 	return self.buttons[key]
 end
 
-local function new_fighter(x, facing, color, head_color, max_hp)
+local function new_fighter(x, facing, color, head_color, max_hp, scale)
 	local f = lean.new(T)
 	f.x = x
 	f.y = GROUND
@@ -91,6 +97,7 @@ local function new_fighter(x, facing, color, head_color, max_hp)
 	f.head_color = head_color
 	f.max_hp = max_hp or T.fight.hp
 	f.hp = f.max_hp
+	f.scale = scale or 1
 	return f
 end
 
@@ -174,6 +181,7 @@ function init(self)
 	n.title = label(vmath.vector3(W * 0.5, H - 84, 0), i18n.t("title"), 1.9, C.gold)
 	n.subtitle = label(vmath.vector3(W * 0.5, H - 132, 0), i18n.t("subtitle"), 0.85, C.muted)
 	n.coins = label(vmath.vector3(24, H - 24, 0), "", 0.8, C.gold, gui.PIVOT_NW)
+	n.arena_name = label(vmath.vector3(W - 24, H - 24, 0), "", 0.8, C.muted, gui.PIVOT_NE)
 	n.score = label(vmath.vector3(W * 0.5, H - 172, 0), "", 0.85, C.muted)
 	n.timer = label(vmath.vector3(W - 70, H - 84, 0), "60", 1.4, C.text, gui.PIVOT_E)
 	n.status = label(vmath.vector3(W * 0.5, H * 0.62, 0), "", 2.0, C.gold)
@@ -240,9 +248,15 @@ function reset_round(self)
 		player_hp = progress.max_hp(self.progress)
 		if self.campaign then enemy_hp = self.campaign.hp end
 	end
-	self.p1 = new_fighter(560, 1, self.player_color, C.p1_head, player_hp)
-	self.p2 = new_fighter(1040, -1, C.p2, C.p2_head, enemy_hp)
+	local fighter_id = (self.mode == "campaign" and self.campaign and self.campaign.fighter) or "babushka"
+	local ef = fighters_db[fighter_id] or fighters_db.babushka
+	local enemy_color = vmath.vector4(ef.body[1], ef.body[2], ef.body[3], 1)
+	local enemy_head = vmath.vector4(ef.head[1], ef.head[2], ef.head[3], 1)
+	self.p1 = new_fighter(560, 1, self.player_color, C.p1_head, player_hp, 1)
+	self.p2 = new_fighter(1040, -1, enemy_color, enemy_head, enemy_hp, ef.scale)
 	self.enemy_damage = (self.mode == "campaign" and self.campaign and self.campaign.damage) or 1
+	local arena_id = (self.mode == "campaign" and self.campaign and self.campaign.arena) or "park"
+	apply_arena(self, arena_id)
 	self.timer = T.fight.timer
 	self.phase = "fight"
 	self.result = nil
@@ -280,7 +294,7 @@ function set_fight_visible(self, on)
 		"p1_body", "p1_head", "p1_arrow", "p1_hp_bg", "p1_hp",
 		"p1_lean_bg", "p1_lean_marker", "p1_charge_bg", "p1_charge", "p1_weapon", "p1_name",
 		"p2_body", "p2_head", "p2_arrow", "p2_hp_bg", "p2_hp",
-		"p2_lean_bg", "p2_lean_marker", "p2_charge_bg", "p2_charge", "p2_weapon", "p2_name",
+		"p2_lean_bg", "p2_lean_marker", "p2_charge_bg", "p2_charge", "p2_weapon", "p2_name", "arena_name",
 	}
 	for _, key in ipairs(keys) do
 		if n[key] then gui.set_enabled(n[key], on) end
@@ -378,6 +392,60 @@ end
 function update_player_color(self)
 	local c = economy.SKINS[self.progress.skin].color
 	self.player_color = vmath.vector4(c[1], c[2], c[3], 1)
+end
+
+function apply_arena(self, id)
+	local n = self.nodes
+	local a = arenas_db[id] or arenas_db.park
+	gui.set_color(n.bg, c4(a.bg))
+	gui.set_color(n.fog, c4(a.fog))
+	gui.set_color(n.ground, c4(a.ground))
+	gui.set_color(n.ground_line, c4(a.line))
+
+	local t = a.tree
+	gui.set_position(n.tree_trunk, vmath.vector3(t.x, GROUND, 0))
+	gui.set_size(n.tree_trunk, vmath.vector3(t.tw, t.th, 0))
+	gui.set_color(n.tree_trunk, c4(t.trunk))
+	if (t.top or 0) > 0 then
+		gui.set_enabled(n.tree_top, true)
+		gui.set_position(n.tree_top, vmath.vector3(t.x, GROUND + t.top_y, 0))
+		gui.set_size(n.tree_top, vmath.vector3(t.top, t.top, 0))
+		gui.set_color(n.tree_top, c4(t.leaf))
+	else
+		gui.set_enabled(n.tree_top, false)
+	end
+
+	local b = a.bench
+	gui.set_position(n.bench, vmath.vector3(b.x, GROUND + b.y, 0))
+	gui.set_size(n.bench, vmath.vector3(b.w, b.h, 0))
+	gui.set_color(n.bench, c4(b.color))
+	if b.legs then
+		gui.set_enabled(n.bench_leg_a, true)
+		gui.set_enabled(n.bench_leg_b, true)
+		gui.set_position(n.bench_leg_a, vmath.vector3(b.x + 28, GROUND, 0))
+		gui.set_position(n.bench_leg_b, vmath.vector3(b.x + b.w - 28, GROUND, 0))
+		gui.set_size(n.bench_leg_a, vmath.vector3(16, b.y, 0))
+		gui.set_size(n.bench_leg_b, vmath.vector3(16, b.y, 0))
+		gui.set_color(n.bench_leg_a, c4(a.line))
+		gui.set_color(n.bench_leg_b, c4(a.line))
+	else
+		gui.set_enabled(n.bench_leg_a, false)
+		gui.set_enabled(n.bench_leg_b, false)
+	end
+
+	local g = a.big
+	gui.set_position(n.dumpster, vmath.vector3(g.x, GROUND, 0))
+	gui.set_size(n.dumpster, vmath.vector3(g.w, g.h, 0))
+	gui.set_color(n.dumpster, c4(g.color))
+	if g.lid then
+		gui.set_enabled(n.dumpster_lid, true)
+		gui.set_position(n.dumpster_lid, vmath.vector3(g.x - 10, GROUND + g.h, 0))
+		gui.set_size(n.dumpster_lid, vmath.vector3(g.w + 20, 16, 0))
+		gui.set_color(n.dumpster_lid, c4(a.line))
+	else
+		gui.set_enabled(n.dumpster_lid, false)
+	end
+	gui.set_text(n.arena_name, a.name)
 end
 
 function select_skin(self, id)
@@ -578,10 +646,10 @@ local function render_weapon(f, node)
 	else
 		gui.set_color(node, vmath.vector4(w.color[1], w.color[2], w.color[3], 1))
 	end
-	gui.set_size(node, vmath.vector3(w.length * (1 + 0.3 * p), w.thickness, 0))
+	gui.set_size(node, vmath.vector3(w.length * (1 + 0.3 * p) * (f.scale or 1), w.thickness * (f.scale or 1), 0))
 	local rad = math.rad(f.angle)
-	local hx = f.x + f.facing * 55 + math.sin(rad) * 90
-	local hy = f.y + math.cos(rad) * 90
+	local hx = f.x + f.facing * 55 * (f.scale or 1) + math.sin(rad) * 90 * (f.scale or 1)
+	local hy = f.y + math.cos(rad) * 90 * (f.scale or 1)
 	gui.set_position(node, vmath.vector3(hx, hy, 0))
 	local swing = 0
 	if f.attack == "windup" then swing = -35
@@ -785,13 +853,16 @@ end
 
 local function render_fighter(f, body, head, arrow, hp_bg, hp, lean_bg, lean_marker, charge_bg, charge, name)
 	local rad = math.rad(f.angle)
+	local sc = f.scale or 1
+	gui.set_size(body, vmath.vector3(112 * sc, 152 * sc, 0))
+	gui.set_size(head, vmath.vector3(78 * sc, 78 * sc, 0))
 	gui.set_position(body, vmath.vector3(f.x, f.y, 0))
 	gui.set_rotation(body, vmath.vector3(0, 0, -f.angle))
-	local hx = f.x + math.sin(rad) * 156
-	local hy = f.y + math.cos(rad) * 156
+	local hx = f.x + math.sin(rad) * 156 * sc
+	local hy = f.y + math.cos(rad) * 156 * sc
 	gui.set_position(head, vmath.vector3(hx, hy, 0))
 	gui.set_rotation(head, vmath.vector3(0, 0, -f.angle * 0.65))
-	gui.set_position(arrow, vmath.vector3(f.x + math.sin(rad) * 64, GROUND + 8, 0))
+	gui.set_position(arrow, vmath.vector3(f.x + math.sin(rad) * 64 * sc, GROUND + 8, 0))
 	gui.set_rotation(arrow, vmath.vector3(0, 0, -f.angle * 0.4))
 
 	local k = (f.squash or 0) / 0.12

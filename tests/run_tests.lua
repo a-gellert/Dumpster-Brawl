@@ -5,6 +5,7 @@ local suites = {
 	"tests.test_lean",
 	"tests.test_weapons",
 	"tests.test_meta",
+	"tests.test_content",
 }
 
 for _, name in ipairs(suites) do
