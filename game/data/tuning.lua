@@ -3,9 +3,10 @@
 return {
 	lean = {
 		max_angle = 20,
+		hard_limit = 40,
 		omega = 4.0,
 		stiffness = 26,
-		damping = 4.2,
+		damping = 6.0,
 		deadzone = 5,
 	},
 	jump = {

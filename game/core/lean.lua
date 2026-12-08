@@ -45,7 +45,8 @@ function M.step(s, dt, t)
 	end
 	local acc = -t.lean.stiffness * (s.angle - target) - t.lean.damping * s.ang_vel
 	s.ang_vel = s.ang_vel + acc * dt
-	s.angle = clamp(s.angle + s.ang_vel * dt, -t.lean.max_angle, t.lean.max_angle)
+	local limit = t.lean.hard_limit or (t.lean.max_angle * 2)
+	s.angle = clamp(s.angle + s.ang_vel * dt, -limit, limit)
 end
 
 function M.jump(s, t)

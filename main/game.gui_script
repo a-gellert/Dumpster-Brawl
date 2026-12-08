@@ -156,7 +156,9 @@ function init(self)
 	n.p1_hp_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 18, 0), C.HP_BG, gui.PIVOT_W)
 	n.p1_hp = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 12, 0), C.hp_ok, gui.PIVOT_W)
 	n.p1_lean_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 6, 0), C.HP_BG, gui.PIVOT_W)
+	gui.set_enabled(n.p1_lean_bg, false)
 	n.p1_lean_marker = box(vmath.vector3(0, 0, 0), vmath.vector3(8, 16, 0), C.gold, gui.PIVOT_CENTER)
+	gui.set_enabled(n.p1_lean_marker, false)
 	n.p1_charge_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 5, 0), C.HP_BG, gui.PIVOT_W)
 	n.p1_charge = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 5, 0), C.gold, gui.PIVOT_W)
 	gui.set_enabled(n.p1_charge_bg, false)
@@ -171,7 +173,9 @@ function init(self)
 	n.p2_hp_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 18, 0), C.HP_BG, gui.PIVOT_W)
 	n.p2_hp = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 12, 0), C.hp_ok, gui.PIVOT_W)
 	n.p2_lean_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 6, 0), C.HP_BG, gui.PIVOT_W)
+	gui.set_enabled(n.p2_lean_bg, false)
 	n.p2_lean_marker = box(vmath.vector3(0, 0, 0), vmath.vector3(8, 16, 0), C.gold, gui.PIVOT_CENTER)
+	gui.set_enabled(n.p2_lean_marker, false)
 	n.p2_charge_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 5, 0), C.HP_BG, gui.PIVOT_W)
 	n.p2_charge = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 5, 0), C.gold, gui.PIVOT_W)
 	gui.set_enabled(n.p2_charge_bg, false)
@@ -862,8 +866,10 @@ local function render_fighter(f, body, head, arrow, hp_bg, hp, lean_bg, lean_mar
 	local hy = f.y + math.cos(rad) * 156 * sc
 	gui.set_position(head, vmath.vector3(hx, hy, 0))
 	gui.set_rotation(head, vmath.vector3(0, 0, -f.angle * 0.65))
-	gui.set_position(arrow, vmath.vector3(f.x + math.sin(rad) * 64 * sc, GROUND + 8, 0))
-	gui.set_rotation(arrow, vmath.vector3(0, 0, -f.angle * 0.4))
+	gui.set_position(arrow, vmath.vector3(f.x, GROUND + 6, 0))
+	gui.set_rotation(arrow, vmath.vector3(0, 0, 0))
+	gui.set_color(arrow, C.HP_BG)
+	gui.set_size(arrow, vmath.vector3(64, 8, 0))
 
 	local k = (f.squash or 0) / 0.12
 	local sx = 1 + 0.18 * k
@@ -882,11 +888,8 @@ local function render_fighter(f, body, head, arrow, hp_bg, hp, lean_bg, lean_mar
 	gui.set_color(hp, ratio > 0.35 and C.hp_ok or C.hp_bad)
 	gui.set_position(name, vmath.vector3(f.x, bar_y + 30, 0))
 
-	local gauge_y = f.y + 204
-	gui.set_position(lean_bg, vmath.vector3(bar_x, gauge_y, 0))
-	local lean_x = f.x + (f.angle / T.lean.max_angle) * 70
-	gui.set_position(lean_marker, vmath.vector3(lean_x, gauge_y, 0))
-	gui.set_color(lean_marker, f.angle >= 0 and C.gold or C.hp_bad)
+	gui.set_enabled(lean_bg, false)
+	gui.set_enabled(lean_marker, false)
 
 	if f.charging then
 		local cy = f.y + 186

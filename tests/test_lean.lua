@@ -62,6 +62,24 @@ local before = s.ang_vel
 lean.on_hit(s, 1, T)
 if not (s.ang_vel > before) then error("hit should add impulse") end
 
+-- strong impulse can exceed the base sway but stays under the hard limit
+s = lean.new(T)
+s.angle = 20
+s.ang_vel = 220
+local peak = 20
+for i = 1, 120 do
+	lean.step(s, 1 / 60, T)
+	peak = math.max(peak, math.abs(s.angle))
+end
+if peak <= T.lean.max_angle then error("impulse did not exceed base angle: " .. peak) end
+if peak > T.lean.hard_limit + 0.001 then error("impulse exceeded hard limit") end
+
+-- hard clamp
+s = lean.new(T)
+s.ang_vel = 10000
+lean.step(s, 1, T)
+if math.abs(s.angle) > T.lean.hard_limit + 0.001 then error("hard clamp failed") end
+
 -- topple at strong lean
 s = lean.new(T)
 s.angle = T.hit.topple_angle + 1
