@@ -33,6 +33,7 @@ local C = {
 	p2_head = vmath.vector4(0.84, 0.78, 1.0, 1),
 	hp_ok = vmath.vector4(0.35, 0.83, 0.42, 1),
 	hp_bad = vmath.vector4(0.89, 0.31, 0.31, 1),
+	stamina = vmath.vector4(0.36, 0.78, 0.95, 1),
 	HP_BG = vmath.vector4(0.05, 0.04, 0.07, 0.85),
 	trunk = vmath.vector4(0.32, 0.23, 0.18, 1),
 	leaf = vmath.vector4(0.24, 0.55, 0.32, 1),
@@ -171,6 +172,10 @@ function init(self)
 	n.p1_arrow = box(vmath.vector3(0, 0, 0), vmath.vector3(52, 10, 0), C.gold, gui.PIVOT_CENTER)
 	n.p1_hp_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 18, 0), C.HP_BG, gui.PIVOT_W)
 	n.p1_hp = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 12, 0), C.hp_ok, gui.PIVOT_W)
+	n.p1_stamina_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 7, 0), C.HP_BG, gui.PIVOT_W)
+	n.p1_stamina = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 4, 0), C.stamina, gui.PIVOT_W)
+	gui.set_enabled(n.p1_stamina_bg, false)
+	gui.set_enabled(n.p1_stamina, false)
 	n.p1_lean_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 6, 0), C.HP_BG, gui.PIVOT_W)
 	gui.set_enabled(n.p1_lean_bg, false)
 	n.p1_lean_marker = box(vmath.vector3(0, 0, 0), vmath.vector3(8, 16, 0), C.gold, gui.PIVOT_CENTER)
@@ -192,6 +197,10 @@ function init(self)
 	n.p2_arrow = box(vmath.vector3(0, 0, 0), vmath.vector3(52, 10, 0), C.gold, gui.PIVOT_CENTER)
 	n.p2_hp_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 18, 0), C.HP_BG, gui.PIVOT_W)
 	n.p2_hp = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 12, 0), C.hp_ok, gui.PIVOT_W)
+	n.p2_stamina_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 7, 0), C.HP_BG, gui.PIVOT_W)
+	n.p2_stamina = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 4, 0), C.stamina, gui.PIVOT_W)
+	gui.set_enabled(n.p2_stamina_bg, false)
+	gui.set_enabled(n.p2_stamina, false)
 	n.p2_lean_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 6, 0), C.HP_BG, gui.PIVOT_W)
 	gui.set_enabled(n.p2_lean_bg, false)
 	n.p2_lean_marker = box(vmath.vector3(0, 0, 0), vmath.vector3(8, 16, 0), C.gold, gui.PIVOT_CENTER)
@@ -360,9 +369,11 @@ function set_fight_visible(self, on)
 	if not n then return end
 	local keys = {
 		"p1_body", "p1_head", "p1_arrow", "p1_hp_bg", "p1_hp",
+		"p1_stamina_bg", "p1_stamina",
 		"p1_body_outline", "p1_arm_back", "p1_arm_front", "p1_hand",
 		"p1_lean_bg", "p1_lean_marker", "p1_charge_bg", "p1_charge", "p1_weapon", "p1_name",
 		"p2_body", "p2_head", "p2_arrow", "p2_hp_bg", "p2_hp",
+		"p2_stamina_bg", "p2_stamina",
 		"p2_body_outline", "p2_arm_back", "p2_arm_front", "p2_hand",
 		"p2_lean_bg", "p2_lean_marker", "p2_charge_bg", "p2_charge", "p2_weapon", "p2_name", "arena_name",
 	}
@@ -845,8 +856,8 @@ local function render_weapon(f, node)
 	elseif f.attack == "active" then swing = 35 + 20 * p
 	elseif f.attack == "recovery" then swing = 10
 	end
-	local arm = f.arm_front or 15
-	gui.set_rotation(node, vmath.vector3(0, 0, -f.facing * (90 - arm) + swing * f.facing))
+	local arm = f.arm_front or 18
+	gui.set_rotation(node, vmath.vector3(0, 0, -f.facing * (55 - arm) + swing * f.facing))
 end
 
 local function start_attack(f, charge)
@@ -861,7 +872,10 @@ local function start_attack(f, charge)
 end
 
 local function begin_charge(f)
-	if f.attack == "idle" and f.toppled <= 0 then
+	if f.attack == "idle" and f.toppled <= 0 and (f.exhausted or 0) <= 0
+		and (f.stamina or 0) > (T.stamina.min_start or 0) then
+		f.spin_screen = -(f.spin_screen or 1)
+		f.spin_dir = f.spin_screen * (f.facing or 1)
 		f.charging = true
 		f.charge = 0
 	end
@@ -905,6 +919,7 @@ local function update_impacts(self, dt)
 end
 
 local function try_hit(attacker, defender, self)
+	if not lean.can_damage(attacker) then return end
 	local st = weapons.stats(attacker, T)
 	local dx = defender.x - attacker.x
 	local dist = math.abs(dx)
@@ -1066,7 +1081,7 @@ local function resolve_overlap(p1, p2)
 	p2.x = p2.x + s * push
 end
 
-local function render_fighter(f, body_outline, arm_back, body, head, arm_front, hand, arrow, hp_bg, hp, lean_bg, lean_marker, charge_bg, charge, name)
+local function render_fighter(f, body_outline, arm_back, body, head, arm_front, hand, arrow, hp_bg, hp, stamina_bg, stamina, lean_bg, lean_marker, charge_bg, charge, name)
 	local rad = math.rad(f.angle)
 	local sc = f.scale or 1
 	gui.set_size(body_outline, vmath.vector3(122 * sc, 162 * sc, 0))
@@ -1083,24 +1098,21 @@ local function render_fighter(f, body_outline, arm_back, body, head, arm_front, 
 	gui.set_texture(head, "heads")
 	gui.play_flipbook(head, "face_" .. (f.fighter_id or "office"))
 
-	local shoulder_x = f.x + math.sin(rad) * 120 * sc
-	local shoulder_y = f.y + math.cos(rad) * 120 * sc
-	local function draw_arm(node, ang, len, thick, side)
-		local ar = math.rad(ang)
-		local sx = shoulder_x + f.facing * side * sc
-		local ax = sx + f.facing * math.sin(ar) * len * sc
-		local ay = shoulder_y - math.cos(ar) * len * sc
-		local ac = (f.flash or 0) > 0 and C.text or f.head_color
-		gui.set_size(node, vmath.vector3(thick * sc, len * sc, 0))
-		gui.set_position(node, vmath.vector3(sx, shoulder_y, 0))
-		gui.set_rotation(node, vmath.vector3(0, 0, f.facing * ang))
-		gui.set_color(node, ac)
-		return ax, ay
-	end
-	draw_arm(arm_back, f.arm_back or -25, 80, 20, -48)
-	local fhx, fhy = draw_arm(arm_front, f.arm_front or 30, 85, 24, 52)
+	local shoulder_x = f.x + math.sin(rad) * 100 * sc + f.facing * 34 * sc
+	local shoulder_y = f.y + math.cos(rad) * 100 * sc
+	local ang = f.arm_front or 24
+	local ar = math.rad(ang)
+	local arm_len = 76 * sc
+	local fhx = shoulder_x + f.facing * math.sin(ar) * arm_len
+	local fhy = shoulder_y - math.cos(ar) * arm_len
+	local ac = (f.flash or 0) > 0 and C.text or vmath.vector4(f.head_color.x * 0.92, f.head_color.y * 0.92, f.head_color.z * 0.92, 1)
+	gui.set_enabled(arm_back, false)
+	gui.set_size(arm_front, vmath.vector3(20 * sc, arm_len, 0))
+	gui.set_position(arm_front, vmath.vector3(shoulder_x, shoulder_y, 0))
+	gui.set_rotation(arm_front, vmath.vector3(0, 0, f.facing * ang))
+	gui.set_color(arm_front, ac)
 	gui.set_position(hand, vmath.vector3(fhx, fhy, 0))
-	gui.set_color(hand, (f.flash or 0) > 0 and C.text or f.head_color)
+	gui.set_color(hand, ac)
 	f.hand_x, f.hand_y = fhx, fhy
 	gui.set_position(arrow, vmath.vector3(f.x, GROUND + 6, 0))
 	gui.set_rotation(arrow, vmath.vector3(0, 0, 0))
@@ -1113,7 +1125,7 @@ local function render_fighter(f, body_outline, arm_back, body, head, arm_front, 
 	gui.set_scale(body_outline, vmath.vector3(sx, sy, 1))
 	gui.set_scale(body, vmath.vector3(sx, sy, 1))
 	gui.set_scale(head, vmath.vector3(sx * (f.facing or 1), sy, 1))
-	gui.set_color(body, (f.flash or 0) > 0 and C.text or (f.charging and C.gold or f.color))
+	gui.set_color(body, (f.flash or 0) > 0 and C.text or (f.charging and C.gold or ((f.exhausted or 0) > 0 and C.muted or f.color)))
 	gui.set_color(head, C.white)
 
 	local bar_x = f.x - 75
@@ -1124,6 +1136,13 @@ local function render_fighter(f, body_outline, arm_back, body, head, arm_front, 
 	gui.set_size(hp, vmath.vector3(150 * ratio, 12, 0))
 	gui.set_color(hp, ratio > 0.35 and C.hp_ok or C.hp_bad)
 	gui.set_position(name, vmath.vector3(f.x, bar_y + 30, 0))
+
+	local sbar_y = bar_y - 20
+	gui.set_position(stamina_bg, vmath.vector3(bar_x, sbar_y, 0))
+	gui.set_position(stamina, vmath.vector3(bar_x, sbar_y, 0))
+	local stamina_ratio = clamp((f.stamina or T.stamina.max) / T.stamina.max, 0, 1)
+	gui.set_size(stamina, vmath.vector3(150 * stamina_ratio, 4, 0))
+	gui.set_color(stamina, (f.exhausted or 0) > 0 and C.hp_bad or C.stamina)
 
 	gui.set_enabled(lean_bg, false)
 	gui.set_enabled(lean_marker, false)
@@ -1146,8 +1165,8 @@ local function render(self)
 	local n = self.nodes
 	local fighting = (self.screen == "fight" or self.screen == "result")
 	if fighting then
-		render_fighter(self.p1, n.p1_body_outline, n.p1_arm_back, n.p1_body, n.p1_head, n.p1_arm_front, n.p1_hand, n.p1_arrow, n.p1_hp_bg, n.p1_hp, n.p1_lean_bg, n.p1_lean_marker, n.p1_charge_bg, n.p1_charge, n.p1_name)
-		render_fighter(self.p2, n.p2_body_outline, n.p2_arm_back, n.p2_body, n.p2_head, n.p2_arm_front, n.p2_hand, n.p2_arrow, n.p2_hp_bg, n.p2_hp, n.p2_lean_bg, n.p2_lean_marker, n.p2_charge_bg, n.p2_charge, n.p2_name)
+		render_fighter(self.p1, n.p1_body_outline, n.p1_arm_back, n.p1_body, n.p1_head, n.p1_arm_front, n.p1_hand, n.p1_arrow, n.p1_hp_bg, n.p1_hp, n.p1_stamina_bg, n.p1_stamina, n.p1_lean_bg, n.p1_lean_marker, n.p1_charge_bg, n.p1_charge, n.p1_name)
+		render_fighter(self.p2, n.p2_body_outline, n.p2_arm_back, n.p2_body, n.p2_head, n.p2_arm_front, n.p2_hand, n.p2_arrow, n.p2_hp_bg, n.p2_hp, n.p2_stamina_bg, n.p2_stamina, n.p2_lean_bg, n.p2_lean_marker, n.p2_charge_bg, n.p2_charge, n.p2_name)
 		render_weapon(self.p1, n.p1_weapon)
 		render_weapon(self.p2, n.p2_weapon)
 	end

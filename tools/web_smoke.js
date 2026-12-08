@@ -258,6 +258,10 @@ srv.listen(PORT, '127.0.0.1', async () => {
       } else if (cmd === 'hold') {
         const [k, secs] = arg.split(',');
         await key(k, 'keyDown'); await sleep(Number(secs) * 1000); await key(k, 'keyUp');
+      } else if (cmd === 'down') {
+        await key(arg, 'keyDown');
+      } else if (cmd === 'up') {
+        await key(arg, 'keyUp');
       } else if (cmd === 'fps') {
         const ms = Number(arg) || 2000;
         const v = await evalJs(`new Promise(resolve => { let n = 0; const t0 = performance.now(); function f(){ n++; if (performance.now() - t0 < ${ms}) requestAnimationFrame(f); else resolve(n / ((performance.now() - t0) / 1000)); } requestAnimationFrame(f); })`);

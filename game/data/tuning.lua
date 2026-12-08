@@ -29,6 +29,15 @@ return {
 		charge_windup = 0.4,
 		charge_recovery = 0.5,
 		arm_swing = 700,
+		spin_min = 620,
+		spin_max = 1180,
+	},
+	stamina = {
+		max = 100,
+		drain = 45,
+		regen = 24,
+		exhaust_time = 1.0,
+		min_start = 8,
 	},
 	hit = {
 		impulse = 120,
