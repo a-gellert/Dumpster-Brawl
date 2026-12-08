@@ -98,6 +98,17 @@ local a1 = s.arm_front
 lean.step(s, 0.02, T)
 if not (s.arm_front < a1) then error("spin direction should flip") end
 
+-- a released arm stays where it was left
+s = lean.new(T)
+s.spinning = true
+s.spin_dir = 1
+for i = 1, 10 do lean.step(s, 1 / 60, T) end
+s.spinning = false
+s.arm_front_v = 0
+local held = s.arm_front
+for i = 1, 60 do lean.step(s, 1 / 60, T) end
+if math.abs(s.arm_front - held) > 0.01 then error("arm should stay where released") end
+
 -- topple ticks down
 s.toppled = 0.1
 lean.tick_status(s, 0.05)

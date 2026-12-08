@@ -23,13 +23,14 @@ function M.new(t, angle)
 		hp = t.fight.hp,
 		spinning = false,
 		hit_cd = 0,
+		prop_cd = 0,
 		spin_hold = 0,
 		spin_cd = 0,
 		spin_screen = 1,
 		spin_dir = 1,
 		stamina = (t.stamina and t.stamina.max) or 100,
 		exhausted = 0,
-		arm_front = 15,
+		arm_front = 24,
 		arm_front_v = 0,
 		arm_back = -15,
 		arm_back_v = 0,
@@ -78,8 +79,10 @@ function M.step(s, dt, t)
 		if s.arm_front > 180 then s.arm_front = s.arm_front - 360 end
 		if s.arm_front < -180 then s.arm_front = s.arm_front + 360 end
 	else
-		s.arm_front_v = s.arm_front_v + (-k * (s.arm_front - 24) - damp * s.arm_front_v) * dt
-		s.arm_front = clamp(s.arm_front + s.arm_front_v * dt, -200, 200)
+		local hold_damp = (s.ragdoll or 0) > 0 and 2.5 or 5
+		s.arm_front_v = s.arm_front_v * math.exp(-hold_damp * dt)
+		if math.abs(s.arm_front_v) < 3 then s.arm_front_v = 0 end
+		s.arm_front = s.arm_front + s.arm_front_v * dt
 	end
 	s.arm_back_v = s.arm_back_v + (-k * (s.arm_back + 25) - damp * s.arm_back_v) * dt
 	s.arm_back = clamp(s.arm_back + s.arm_back_v * dt, -160, 120)
@@ -138,6 +141,9 @@ function M.tick_status(s, dt)
 	end
 	if (s.hit_cd or 0) > 0 then
 		s.hit_cd = math.max(0, s.hit_cd - dt)
+	end
+	if (s.prop_cd or 0) > 0 then
+		s.prop_cd = math.max(0, s.prop_cd - dt)
 	end
 	if (s.spin_cd or 0) > 0 then
 		s.spin_cd = math.max(0, s.spin_cd - dt)

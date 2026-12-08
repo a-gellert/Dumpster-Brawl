@@ -109,6 +109,155 @@ local function new_fighter(x, facing, color, head_color, max_hp, scale, fighter_
 	return f
 end
 
+local function clear_debris(self)
+	for i = #self.debris, 1, -1 do
+		gui.delete_node(self.debris[i].node)
+	end
+	self.debris = {}
+end
+
+local function spawn_debris(self, x, y, color, count, power)
+	for i = 1, count do
+		local w = 8 + math.random() * 22
+		local h = 3 + math.random() * 8
+		local node = box(vmath.vector3(x, y, 0), vmath.vector3(w, h, 0), color, gui.PIVOT_CENTER)
+		table.insert(self.debris, {
+			node = node,
+			x = x + (math.random() - 0.5) * 50,
+			y = y + (math.random() - 0.5) * 36,
+			vx = (math.random() - 0.5) * power,
+			vy = 80 + math.random() * power * 0.7,
+			rot = math.random() * 360,
+			vr = (math.random() - 0.5) * 720,
+			t = 0.8 + math.random() * 0.5,
+			color = color,
+		})
+	end
+end
+
+local function update_debris(self, dt)
+	for i = #self.debris, 1, -1 do
+		local d = self.debris[i]
+		d.t = d.t - dt
+		if d.t <= 0 then
+			gui.delete_node(d.node)
+			table.remove(self.debris, i)
+		else
+			d.vy = d.vy - 950 * dt
+			d.x = d.x + d.vx * dt
+			d.y = d.y + d.vy * dt
+			if d.y < GROUND - 26 then
+				d.y = GROUND - 26
+				d.vy = -d.vy * 0.28
+				d.vx = d.vx * 0.6
+			end
+			d.rot = d.rot + d.vr * dt
+			gui.set_position(d.node, vmath.vector3(d.x, d.y, 0))
+			gui.set_rotation(d.node, vmath.vector3(0, 0, d.rot))
+			gui.set_color(d.node, vmath.vector4(d.color.x, d.color.y, d.color.z, math.min(1, d.t * 2)))
+		end
+	end
+end
+
+local function spawn_impact(self, x, y)
+	local im = self.impacts[self.impact_i]
+	self.impact_i = (self.impact_i % #self.impacts) + 1
+	im.t = 0.35
+	im.x = x
+	im.y = y
+	gui.set_text(im.node, i18n.t("bam"))
+	gui.set_enabled(im.node, true)
+end
+
+local function build_props(self)
+	local a = arenas_db[self.arena_id] or arenas_db.park
+	local n = self.nodes
+	local b, g, t = a.bench, a.big, a.tree
+	self.props = {
+		{
+			id = "bench", x = b.x, w = b.w, y = GROUND + b.y, hp = 3,
+			color = c4(b.color), nodes = { n.bench, n.bench_leg_a, n.bench_leg_b },
+		},
+		{
+			id = "big", x = g.x, w = g.w, y = GROUND + g.h * 0.5, hp = 4,
+			color = c4(g.color), nodes = { n.dumpster, n.dumpster_lid },
+		},
+	}
+	if (t.top or 0) > 0 then
+		table.insert(self.props, {
+			id = "tree", x = t.x, w = math.max(t.tw, 40), y = GROUND + t.top_y, hp = 3,
+			color = c4(t.leaf), nodes = { n.tree_top },
+		})
+	end
+end
+
+local function break_prop(self, p)
+	if p.id == "tree" then
+		self.tree_broken = true
+		gui.set_enabled(self.nodes.tree_top, false)
+		spawn_debris(self, p.x, p.y, p.color, 16, 220)
+	else
+		for _, node in ipairs(p.nodes) do
+			gui.set_enabled(node, false)
+		end
+		spawn_debris(self, p.x + p.w * 0.5, p.y, p.color, 16, 320)
+	end
+	spawn_impact(self, p.x + p.w * 0.5, p.y + 70)
+	audio.play("hit", { gain = 0.7, pitch = 0.65 })
+	self.hit_stop = math.max(self.hit_stop or 0, 0.03)
+end
+
+local function try_prop_hit(f, self)
+	if f.y > GROUND + 50 then return end
+	local best, bd = nil, 99999
+	for _, p in ipairs(self.props) do
+		if p.hp > 0 then
+			local d = math.abs(f.x - (p.x + p.w * 0.5))
+			if d < p.w * 0.5 + 100 and d < bd then
+				best, bd = p, d
+			end
+		end
+	end
+	if not best then return end
+	f.prop_cd = 0.22
+	best.hp = best.hp - 1
+	if best.hp <= 0 then
+		break_prop(self, best)
+	else
+		spawn_debris(self, best.x + best.w * 0.5, best.y, best.color, 3, 120)
+		audio.play("hit", { gain = 0.3, pitch = 0.9 })
+	end
+end
+
+local function update_background(self, dt)
+	self.bg_t = (self.bg_t or 0) + dt
+	local n = self.nodes
+	local t = self.bg_t
+	gui.set_position(n.fog, vmath.vector3(0, GROUND + 90 + math.sin(t * 0.5) * 4, 0))
+	if self.outdoor then
+		for _, c in ipairs(n.clouds) do
+			c.x = c.x + c.speed * dt
+			if c.x > W + 180 then c.x = -180 end
+			gui.set_position(c.node, vmath.vector3(c.x, c.y + math.sin(t * 0.35 + c.phase) * 7, 0))
+		end
+	end
+	for i, m in ipairs(n.motes) do
+		m.x = m.x + m.vx * dt
+		m.y = m.y + m.vy * dt
+		if m.y > H + 10 then
+			m.y = -10
+			m.x = math.random() * W
+		end
+		if m.x > W + 10 then m.x = -10 elseif m.x < -10 then m.x = W + 10 end
+		gui.set_position(m.node, vmath.vector3(m.x + math.sin(t * 1.7 + i) * 5, m.y, 0))
+	end
+	if self.tree_visible and not self.tree_broken then
+		local sway = math.sin(t * 1.25) * 6
+		gui.set_position(n.tree_top, vmath.vector3(self.tree_base.x + sway * 2.2, self.tree_base.y, 0))
+		gui.set_rotation(n.tree_top, vmath.vector3(0, 0, sway))
+	end
+end
+
 function init(self)
 	msg.post(".", "acquire_input_focus")
 	self.nodes = {}
@@ -140,12 +289,41 @@ function init(self)
 	self.phase = "fight"
 	self.result = nil
 	self.drops = {}
+	self.props = {}
+	self.debris = {}
+	self.clouds = {}
+	self.motes = {}
+	self.bg_t = 0
+	self.outdoor = true
+	self.tree_visible = false
+	self.tree_broken = false
 	self.spawn_t = 3
 	self.drop_side = 1
 
 	local n = self.nodes
 	n.bg = box(vmath.vector3(0, 0, 0), vmath.vector3(W, H, 0), C.bg, gui.PIVOT_SW)
 	n.fog = box(vmath.vector3(0, GROUND + 90, 0), vmath.vector3(W, 220, 0), C.fog, gui.PIVOT_SW)
+
+	n.clouds = {
+		{ node = tex(vmath.vector3(260, 720, 0), vmath.vector3(220, 80, 0), C.fog, gui.PIVOT_CENTER, "circle"), x = 260, y = 720, w = 220, h = 80, speed = 14, phase = 0 },
+		{ node = tex(vmath.vector3(760, 790, 0), vmath.vector3(150, 55, 0), C.fog, gui.PIVOT_CENTER, "circle"), x = 760, y = 790, w = 150, h = 55, speed = 8, phase = 2.1 },
+		{ node = tex(vmath.vector3(1240, 700, 0), vmath.vector3(260, 95, 0), C.fog, gui.PIVOT_CENTER, "circle"), x = 1240, y = 700, w = 260, h = 95, speed = 18, phase = 4.2 },
+	}
+	for _, c in ipairs(n.clouds) do gui.set_enabled(c.node, false) end
+	n.motes = {}
+	for i = 1, 12 do
+		local node = tex(vmath.vector3(0, 0, 0), vmath.vector3(7, 7, 0), C.ground_line, gui.PIVOT_CENTER, "circle")
+		gui.set_color(node, vmath.vector4(C.ground_line.x, C.ground_line.y, C.ground_line.z, 0.42))
+		n.motes[i] = {
+			node = node,
+			x = math.random() * W,
+			y = math.random() * H,
+			vx = (math.random() - 0.5) * 12,
+			vy = 5 + math.random() * 10,
+		}
+		gui.set_position(node, vmath.vector3(n.motes[i].x, n.motes[i].y, 0))
+	end
+
 	n.pond = box(vmath.vector3(0, 0, 0), vmath.vector3(100, GROUND, 0), C.water, gui.PIVOT_SW)
 	n.road = box(vmath.vector3(W - 100, 0, 0), vmath.vector3(100, GROUND, 0), C.road, gui.PIVOT_SW)
 	n.ground = box(vmath.vector3(0, GROUND, 0), vmath.vector3(W, 8, 0), C.ground, gui.PIVOT_SW)
@@ -551,12 +729,28 @@ end
 function apply_arena(self, id)
 	local n = self.nodes
 	local a = arenas_db[id] or arenas_db.park
+	self.arena_id = id
+	self.outdoor = (id == "park" or id == "yard" or id == "beach" or id == "busstop")
 	gui.set_color(n.bg, c4(a.bg))
 	gui.set_color(n.fog, c4(a.fog))
 	gui.set_color(n.ground, c4(a.ground))
 	gui.set_color(n.ground_line, c4(a.line))
 
+	local cloud_color = vmath.vector4(a.fog[1] + 0.08, a.fog[2] + 0.08, a.fog[3] + 0.09, 0.55)
+	for _, c in ipairs(n.clouds) do
+		gui.set_enabled(c.node, self.outdoor)
+		gui.set_size(c.node, vmath.vector3(c.w, c.h, 0))
+		gui.set_color(c.node, cloud_color)
+	end
+	local mote_color = vmath.vector4(a.line[1], a.line[2], a.line[3], 0.32)
+	for _, m in ipairs(n.motes) do
+		gui.set_color(m.node, mote_color)
+	end
+
 	local t = a.tree
+	self.tree_visible = (t.top or 0) > 0
+	self.tree_broken = false
+	self.tree_base = { x = t.x, y = GROUND + t.top_y }
 	gui.set_position(n.tree_trunk, vmath.vector3(t.x, GROUND, 0))
 	gui.set_size(n.tree_trunk, vmath.vector3(t.tw, t.th, 0))
 	gui.set_color(n.tree_trunk, c4(t.trunk))
@@ -570,6 +764,7 @@ function apply_arena(self, id)
 	end
 
 	local b = a.bench
+	gui.set_enabled(n.bench, true)
 	gui.set_position(n.bench, vmath.vector3(b.x, GROUND + b.y, 0))
 	gui.set_size(n.bench, vmath.vector3(b.w, b.h, 0))
 	gui.set_color(n.bench, c4(b.color))
@@ -588,6 +783,7 @@ function apply_arena(self, id)
 	end
 
 	local g = a.big
+	gui.set_enabled(n.dumpster, true)
 	gui.set_position(n.dumpster, vmath.vector3(g.x, GROUND, 0))
 	gui.set_size(n.dumpster, vmath.vector3(g.w, g.h, 0))
 	gui.set_color(n.dumpster, c4(g.color))
@@ -600,6 +796,8 @@ function apply_arena(self, id)
 		gui.set_enabled(n.dumpster_lid, false)
 	end
 	gui.set_text(n.arena_name, a.name)
+	clear_debris(self)
+	build_props(self)
 end
 
 function select_skin(self, id)
@@ -841,16 +1039,7 @@ end
 
 local function stop_spin(f)
 	f.spinning = false
-end
-
-local function spawn_impact(self, x, y)
-	local im = self.impacts[self.impact_i]
-	self.impact_i = (self.impact_i % #self.impacts) + 1
-	im.t = 0.35
-	im.x = x
-	im.y = y
-	gui.set_text(im.node, i18n.t("bam"))
-	gui.set_enabled(im.node, true)
+	f.arm_front_v = 0
 end
 
 local function update_impacts(self, dt)
@@ -935,6 +1124,9 @@ local function step_fighter(f, other, self, dt)
 	end
 	if f.spinning and (f.hit_cd or 0) <= 0 then
 		try_hit(f, other, self)
+	end
+	if f.spinning and (f.prop_cd or 0) <= 0 then
+		try_prop_hit(f, self)
 	end
 end
 
@@ -1164,6 +1356,8 @@ function update(self, dt)
 	end
 
 	update_impacts(self, dt)
+	update_background(self, dt)
+	update_debris(self, dt)
 	render(self)
 end
 
