@@ -27,6 +27,8 @@ function M.new(t, angle)
 		toppled = 0,
 		weapon = nil,
 		bot_timer = 0,
+		squash = 0,
+		flash = 0,
 	}
 end
 
@@ -57,6 +59,7 @@ function M.on_land(s, t)
 	local kick = clamp(s.vx / 300, -1, 1) * t.jump.landing_kick
 	s.ang_vel = s.ang_vel + kick
 	s.vx = 0
+	s.squash = 0.12
 end
 
 function M.on_attack(s, t)

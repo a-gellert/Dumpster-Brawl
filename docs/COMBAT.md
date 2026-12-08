@@ -4,10 +4,10 @@
 
 - Угол `angle` в градусах, угловая скорость `ang_vel` в градусах/с.
 - Целевая фаза: `target = max_angle * sin(phase)`.
-- `phase += omega * dt`, `omega = 4.19` (период ~1.5 с).
+- `phase += omega * dt`, `omega = 4.0` (период ~1.5 с).
 - Пружина: `acc = -stiffness * (angle - target) - damping * ang_vel`.
 - Кламп: `[-max_angle, +max_angle]`.
-- Стартовые значения: `max_angle=24`, `stiffness=18`, `damping=3.2`.
+- Стартовые значения: `max_angle=20`, `stiffness=26`, `damping=4.2`.
 
 ## Прыжок
 

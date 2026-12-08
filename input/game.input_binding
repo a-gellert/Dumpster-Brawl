@@ -31,6 +31,10 @@ key_trigger {
   action: "mute"
 }
 key_trigger {
+  input: KEY_T
+  action: "weapon"
+}
+key_trigger {
   input: KEY_Q
   action: "k_minus"
 }

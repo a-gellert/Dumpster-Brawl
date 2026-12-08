@@ -2,6 +2,7 @@
 -- Единственный экран vertical slice: арена, две неваляшки, HUD и debug-панель.
 local lean = require("game.core.lean")
 local rng = require("game.core.rng")
+local weapons = require("game.core.weapons")
 local T = require("game.data.tuning")
 local i18n = require("game.platform.i18n")
 local poki = require("game.platform.poki")
@@ -26,6 +27,10 @@ local C = {
 	hp_ok = vmath.vector4(0.35, 0.83, 0.42, 1),
 	hp_bad = vmath.vector4(0.89, 0.31, 0.31, 1),
 	HP_BG = vmath.vector4(0.05, 0.04, 0.07, 0.85),
+	trunk = vmath.vector4(0.32, 0.23, 0.18, 1),
+	leaf = vmath.vector4(0.24, 0.55, 0.32, 1),
+	bench = vmath.vector4(0.55, 0.35, 0.20, 1),
+	dumpster = vmath.vector4(0.22, 0.42, 0.35, 1),
 }
 
 local function clamp(v, lo, hi)
@@ -64,7 +69,7 @@ local function new_fighter(x, facing, color, head_color)
 	f.x = x
 	f.y = GROUND
 	f.facing = facing
-	f.angle = facing * 12
+	f.angle = facing * 10
 	f.phase = facing > 0 and 0 or math.pi
 	f.color = color
 	f.head_color = head_color
@@ -88,6 +93,9 @@ function init(self)
 	self.started = false
 	self.phase = "fight"
 	self.result = nil
+	self.drops = {}
+	self.spawn_t = 3
+	self.drop_side = 1
 
 	local n = self.nodes
 	n.bg = box(vmath.vector3(0, 0, 0), vmath.vector3(W, H, 0), C.bg, gui.PIVOT_SW)
@@ -95,18 +103,34 @@ function init(self)
 	n.ground = box(vmath.vector3(0, GROUND, 0), vmath.vector3(W, 8, 0), C.ground, gui.PIVOT_SW)
 	n.ground_line = box(vmath.vector3(0, GROUND + 8, 0), vmath.vector3(W, 3, 0), C.ground_line, gui.PIVOT_SW)
 
+	n.tree_trunk = box(vmath.vector3(120, GROUND, 0), vmath.vector3(28, 150, 0), C.trunk, gui.PIVOT_S)
+	n.tree_top = tex(vmath.vector3(120, GROUND + 200, 0), vmath.vector3(170, 170, 0), C.leaf, gui.PIVOT_CENTER, "circle")
+	n.bench_leg_a = box(vmath.vector3(280, GROUND, 0), vmath.vector3(16, 64, 0), C.trunk, gui.PIVOT_S)
+	n.bench_leg_b = box(vmath.vector3(440, GROUND, 0), vmath.vector3(16, 64, 0), C.trunk, gui.PIVOT_S)
+	n.bench = box(vmath.vector3(250, GROUND + 62, 0), vmath.vector3(220, 18, 0), C.bench, gui.PIVOT_SW)
+	n.dumpster = box(vmath.vector3(1380, GROUND, 0), vmath.vector3(200, 130, 0), C.dumpster, gui.PIVOT_S)
+	n.dumpster_lid = box(vmath.vector3(1370, GROUND + 130, 0), vmath.vector3(220, 16, 0), C.ground_line, gui.PIVOT_SW)
+
 	n.p1_body = tex(vmath.vector3(0, 0, 0), vmath.vector3(112, 152, 0), C.p1, gui.PIVOT_S, "circle")
 	n.p1_head = tex(vmath.vector3(0, 0, 0), vmath.vector3(78, 78, 0), C.p1_head, gui.PIVOT_CENTER, "circle")
+	n.p1_weapon = box(vmath.vector3(0, 0, 0), vmath.vector3(70, 16, 0), C.muted, gui.PIVOT_CENTER)
+	gui.set_enabled(n.p1_weapon, false)
 	n.p1_arrow = box(vmath.vector3(0, 0, 0), vmath.vector3(52, 10, 0), C.gold, gui.PIVOT_CENTER)
 	n.p1_hp_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 18, 0), C.HP_BG, gui.PIVOT_W)
 	n.p1_hp = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 12, 0), C.hp_ok, gui.PIVOT_W)
+	n.p1_lean_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 6, 0), C.HP_BG, gui.PIVOT_W)
+	n.p1_lean_marker = box(vmath.vector3(0, 0, 0), vmath.vector3(8, 16, 0), C.gold, gui.PIVOT_CENTER)
 	n.p1_name = label(vmath.vector3(0, 0, 0), i18n.t("you"), 0.8, C.text)
 
 	n.p2_body = tex(vmath.vector3(0, 0, 0), vmath.vector3(112, 152, 0), C.p2, gui.PIVOT_S, "circle")
 	n.p2_head = tex(vmath.vector3(0, 0, 0), vmath.vector3(78, 78, 0), C.p2_head, gui.PIVOT_CENTER, "circle")
+	n.p2_weapon = box(vmath.vector3(0, 0, 0), vmath.vector3(70, 16, 0), C.muted, gui.PIVOT_CENTER)
+	gui.set_enabled(n.p2_weapon, false)
 	n.p2_arrow = box(vmath.vector3(0, 0, 0), vmath.vector3(52, 10, 0), C.gold, gui.PIVOT_CENTER)
 	n.p2_hp_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 18, 0), C.HP_BG, gui.PIVOT_W)
 	n.p2_hp = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 12, 0), C.hp_ok, gui.PIVOT_W)
+	n.p2_lean_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 6, 0), C.HP_BG, gui.PIVOT_W)
+	n.p2_lean_marker = box(vmath.vector3(0, 0, 0), vmath.vector3(8, 16, 0), C.gold, gui.PIVOT_CENTER)
 	n.p2_name = label(vmath.vector3(0, 0, 0), i18n.t("bot"), 0.8, C.text)
 
 	n.title = label(vmath.vector3(W * 0.5, H - 84, 0), i18n.t("title"), 1.9, C.gold)
@@ -126,10 +150,16 @@ local function update_names(self)
 end
 
 function reset(self)
+	for _, d in ipairs(self.drops or {}) do
+		gui.delete_node(d.node)
+	end
+	self.drops = {}
+	self.spawn_t = 3
+	self.drop_side = 1
 	self.seed = self.seed + 1
 	self.rng = rng.new(self.seed)
-	self.p1 = new_fighter(700, 1, C.p1, C.p1_head)
-	self.p2 = new_fighter(900, -1, C.p2, C.p2_head)
+	self.p1 = new_fighter(640, 1, C.p1, C.p1_head)
+	self.p2 = new_fighter(960, -1, C.p2, C.p2_head)
 	self.timer = T.fight.timer
 	self.phase = "fight"
 	self.result = nil
@@ -151,6 +181,87 @@ function ensure_started(self)
 	end
 end
 
+local function spawn_drop(self)
+	local id = weapons.random_id(self.rng)
+	local x
+	if self.drop_side > 0 then
+		x = rng.range(self.rng, 500, 760)
+	else
+		x = rng.range(self.rng, 840, 1100)
+	end
+	self.drop_side = -self.drop_side
+	local node = box(vmath.vector3(x, GROUND + 140, 0), vmath.vector3(34, 34, 0), C.gold, gui.PIVOT_CENTER)
+	table.insert(self.drops, { x = x, weapon = id, t = 1.5, landed = false, node = node })
+end
+
+local function nearest_drop(self)
+	local best, bd = nil, 99999
+	for _, d in ipairs(self.drops) do
+		if d.landed then
+			local dist = math.abs(d.x - self.p2.x)
+			if dist < bd then best, bd = d, dist end
+		end
+	end
+	return best
+end
+
+local function update_drops(self, dt)
+	self.spawn_t = self.spawn_t - dt
+	if self.spawn_t <= 0 and #self.drops < 2 then
+		spawn_drop(self)
+		self.spawn_t = 9
+	end
+	for i = #self.drops, 1, -1 do
+		local d = self.drops[i]
+		if not d.landed then
+			d.t = d.t - dt
+			local k = clamp(1 - d.t / 1.5, 0, 1)
+			gui.set_position(d.node, vmath.vector3(d.x, GROUND + 140 - 110 * k, 0))
+			local s = 1 + 0.4 * k
+			gui.set_scale(d.node, vmath.vector3(s, s, 1))
+			if d.t <= 0 then
+				d.landed = true
+				local w = weapons.get(d.weapon)
+				gui.set_color(d.node, vmath.vector4(w.color[1], w.color[2], w.color[3], 1))
+				gui.set_size(d.node, vmath.vector3(44, 20, 0))
+				gui.set_scale(d.node, vmath.vector3(1, 1, 1))
+			end
+		end
+		local picked = false
+		for _, f in ipairs({ self.p1, self.p2 }) do
+			if f.grounded and f.toppled <= 0 and math.abs(f.x - d.x) < 52 then
+				weapons.equip(f, d.weapon)
+				gui.delete_node(d.node)
+				table.remove(self.drops, i)
+				picked = true
+				break
+			end
+		end
+		if picked then break end
+	end
+end
+
+local function render_weapon(f, node)
+	local w = f.weapon and weapons.get(f.weapon) or nil
+	if not w then
+		gui.set_enabled(node, false)
+		return
+	end
+	gui.set_enabled(node, true)
+	gui.set_color(node, vmath.vector4(w.color[1], w.color[2], w.color[3], 1))
+	gui.set_size(node, vmath.vector3(w.length, w.thickness, 0))
+	local rad = math.rad(f.angle)
+	local hx = f.x + f.facing * 55 + math.sin(rad) * 90
+	local hy = f.y + math.cos(rad) * 90
+	gui.set_position(node, vmath.vector3(hx, hy, 0))
+	local swing = 0
+	if f.attack == "windup" then swing = -35
+	elseif f.attack == "active" then swing = 45
+	elseif f.attack == "recovery" then swing = 15
+	end
+	gui.set_rotation(node, vmath.vector3(0, 0, -f.angle + (f.facing > 0 and -28 or 28) + swing * f.facing))
+end
+
 local function start_attack(f)
 	if f.attack == "idle" and f.toppled <= 0 then
 		f.attack = "windup"
@@ -161,16 +272,20 @@ local function start_attack(f)
 end
 
 local function try_hit(attacker, defender, self)
+	local st = weapons.stats(attacker, T)
 	local dx = defender.x - attacker.x
 	local dist = math.abs(dx)
-	if dist > T.attack.range then return end
+	if dist > st.range then return end
 	if dx * attacker.facing < -8 then return end
 	if math.abs(defender.y - attacker.y) > 150 then return end
 
-	defender.hp = math.max(0, defender.hp - T.attack.damage)
+	defender.hp = math.max(0, defender.hp - st.damage)
 	defender.x = clamp(defender.x + attacker.facing * 26, T.arena.min_x, T.arena.max_x)
-	defender.vx = attacker.facing * T.attack.knockback
+	defender.vx = attacker.facing * st.knockback
 	lean.on_hit(defender, attacker.facing, T)
+	weapons.consume(attacker)
+	defender.flash = 0.08
+	self.hit_stop = 0.05
 	self.hit_flash = 0.12
 	self.p2.bot_timer = 0
 	audio.play("hit", { gain = 0.8 })
@@ -182,9 +297,10 @@ local function step_attack(f, other, self)
 		f.attack_t = 0
 		return
 	end
+	local st = weapons.stats(f, T)
 	f.attack_t = f.attack_t + self.dt
 	if f.attack == "windup" then
-		if f.attack_t >= T.attack.windup then
+		if f.attack_t >= st.windup then
 			f.attack = "active"
 			f.attack_t = 0
 		end
@@ -198,7 +314,7 @@ local function step_attack(f, other, self)
 			f.attack_t = 0
 		end
 	elseif f.attack == "recovery" then
-		if f.attack_t >= T.attack.recovery then
+		if f.attack_t >= st.recovery then
 			f.attack = "idle"
 			f.attack_t = 0
 		end
@@ -206,6 +322,8 @@ local function step_attack(f, other, self)
 end
 
 local function step_fighter(f, other, self, dt)
+	f.squash = math.max(0, (f.squash or 0) - dt)
+	f.flash = math.max(0, (f.flash or 0) - dt)
 	lean.tick_status(f, dt)
 	lean.step(f, dt, T)
 	f.facing = (other.x >= f.x) and 1 or -1
@@ -238,20 +356,32 @@ local function bot_step(self, dt)
 	if b.bot_timer > 0 then return end
 	b.bot_timer = T.bot.reaction
 
-	local dx = p.x - b.x
+	local target_x = p.x
+	local want = T.bot.range
+	local going_for_drop = false
+	local d = nearest_drop(self)
+	if d and not b.weapon and math.abs(d.x - b.x) < 520 then
+		target_x = d.x
+		want = 36
+		going_for_drop = true
+	end
+
+	local dx = target_x - b.x
 	local dist = math.abs(dx)
 	local dir = dx >= 0 and 1 or -1
 
-	if dist > T.bot.range then
+	if dist > want then
 		if b.grounded and math.abs(b.angle) > 6 and (b.angle > 0) == (dir > 0) and rng.chance(self.rng, 0.68) then
 			lean.jump(b, T)
 		end
 	else
-		if b.attack == "idle" and rng.chance(self.rng, 0.85) then
-			start_attack(b)
-		end
-		if b.grounded and rng.chance(self.rng, 0.06) then
-			lean.jump(b, T)
+		if not going_for_drop then
+			if b.attack == "idle" and rng.chance(self.rng, 0.85) then
+				start_attack(b)
+			end
+			if b.grounded and rng.chance(self.rng, 0.06) then
+				lean.jump(b, T)
+			end
 		end
 	end
 end
@@ -266,16 +396,24 @@ local function resolve_overlap(p1, p2)
 	p2.x = clamp(p2.x + s * push, T.arena.min_x, T.arena.max_x)
 end
 
-local function render_fighter(f, body, head, arrow, hp_bg, hp, name)
+local function render_fighter(f, body, head, arrow, hp_bg, hp, lean_bg, lean_marker, name)
 	local rad = math.rad(f.angle)
 	gui.set_position(body, vmath.vector3(f.x, f.y, 0))
-	gui.set_rotation(body, vmath.vector3(0, 0, f.angle))
+	gui.set_rotation(body, vmath.vector3(0, 0, -f.angle))
 	local hx = f.x + math.sin(rad) * 156
 	local hy = f.y + math.cos(rad) * 156
 	gui.set_position(head, vmath.vector3(hx, hy, 0))
-	gui.set_rotation(head, vmath.vector3(0, 0, f.angle * 0.65))
+	gui.set_rotation(head, vmath.vector3(0, 0, -f.angle * 0.65))
 	gui.set_position(arrow, vmath.vector3(f.x + math.sin(rad) * 64, GROUND + 8, 0))
-	gui.set_rotation(arrow, vmath.vector3(0, 0, f.angle * 0.4))
+	gui.set_rotation(arrow, vmath.vector3(0, 0, -f.angle * 0.4))
+
+	local k = (f.squash or 0) / 0.12
+	local sx = 1 + 0.18 * k
+	local sy = 1 - 0.22 * k
+	gui.set_scale(body, vmath.vector3(sx, sy, 1))
+	gui.set_scale(head, vmath.vector3(sx, sy, 1))
+	gui.set_color(body, (f.flash or 0) > 0 and C.text or f.color)
+	gui.set_color(head, (f.flash or 0) > 0 and C.text or f.head_color)
 
 	local bar_x = f.x - 75
 	local bar_y = f.y + 224
@@ -285,12 +423,20 @@ local function render_fighter(f, body, head, arrow, hp_bg, hp, name)
 	gui.set_size(hp, vmath.vector3(150 * ratio, 12, 0))
 	gui.set_color(hp, ratio > 0.35 and C.hp_ok or C.hp_bad)
 	gui.set_position(name, vmath.vector3(f.x, bar_y + 30, 0))
+
+	local gauge_y = f.y + 204
+	gui.set_position(lean_bg, vmath.vector3(bar_x, gauge_y, 0))
+	local lean_x = f.x + (f.angle / T.lean.max_angle) * 70
+	gui.set_position(lean_marker, vmath.vector3(lean_x, gauge_y, 0))
+	gui.set_color(lean_marker, f.angle >= 0 and C.gold or C.hp_bad)
 end
 
 local function render(self)
 	local n = self.nodes
-	render_fighter(self.p1, n.p1_body, n.p1_head, n.p1_arrow, n.p1_hp_bg, n.p1_hp, n.p1_name)
-	render_fighter(self.p2, n.p2_body, n.p2_head, n.p2_arrow, n.p2_hp_bg, n.p2_hp, n.p2_name)
+	render_fighter(self.p1, n.p1_body, n.p1_head, n.p1_arrow, n.p1_hp_bg, n.p1_hp, n.p1_lean_bg, n.p1_lean_marker, n.p1_name)
+	render_fighter(self.p2, n.p2_body, n.p2_head, n.p2_arrow, n.p2_hp_bg, n.p2_hp, n.p2_lean_bg, n.p2_lean_marker, n.p2_name)
+	render_weapon(self.p1, n.p1_weapon)
+	render_weapon(self.p2, n.p2_weapon)
 
 	gui.set_text(n.timer, string.format("%d", math.max(0, math.ceil(self.timer))))
 	gui.set_text(n.status, self.status_text or "")
@@ -332,6 +478,10 @@ local function check_result(self)
 end
 
 function update(self, dt)
+	if self.hit_stop and self.hit_stop > 0 then
+		self.hit_stop = math.max(0, self.hit_stop - dt)
+		dt = dt * 0.15
+	end
 	self.dt = math.min(dt, 0.05)
 	self.fps = self.fps * 0.9 + (1 / math.max(dt, 0.001)) * 0.1
 	if self.hit_flash > 0 then self.hit_flash = math.max(0, self.hit_flash - dt) end
@@ -364,6 +514,7 @@ function update(self, dt)
 
 		step_fighter(self.p1, self.p2, self, dt)
 		step_fighter(self.p2, self.p1, self, dt)
+		update_drops(self, dt)
 		if self.mode == "bot" then bot_step(self, dt) end
 		resolve_overlap(self.p1, self.p2)
 		self.timer = self.timer - dt
@@ -398,6 +549,13 @@ function on_input(self, action_id, action)
 		if action.pressed then
 			self.mode = (self.mode == "bot") and "pvp" or "bot"
 			reset(self)
+		end
+		return true
+	end
+
+	if action_id == hash("weapon") then
+		if action.pressed then
+			weapons.equip(self.p1, weapons.random_id(self.rng))
 		end
 		return true
 	end

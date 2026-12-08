@@ -2,30 +2,30 @@
 -- Единственный источник чисел боевой математики.
 return {
 	lean = {
-		max_angle = 24,
-		omega = 4.19,
-		stiffness = 18,
-		damping = 3.2,
+		max_angle = 20,
+		omega = 4.0,
+		stiffness = 26,
+		damping = 4.2,
 		deadzone = 5,
 	},
 	jump = {
-		vx = 260,
-		vy = 520,
+		vx = 300,
+		vy = 540,
 		gravity = 1600,
-		landing_kick = 120,
+		landing_kick = 140,
 	},
 	attack = {
 		windup = 0.18,
 		active = 0.08,
 		recovery = 0.25,
-		recoil = 120,
+		recoil = 90,
 		range = 170,
 		damage = 8,
 		knockback = 220,
 	},
 	hit = {
-		impulse = 140,
-		topple_angle = 25,
+		impulse = 120,
+		topple_angle = 15,
 		stun = 1.5,
 	},
 	fight = {
