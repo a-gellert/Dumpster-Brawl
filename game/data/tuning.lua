@@ -9,9 +9,8 @@ return {
 		deadzone = 5,
 	},
 	jump = {
-		vx = 300,
-		vy = 540,
-		gravity = 1600,
+		speed = 620,
+		gravity = 1350,
 		landing_kick = 140,
 	},
 	attack = {
@@ -40,7 +39,7 @@ return {
 		max_x = 1480,
 	},
 	bot = {
-		reaction = 0.28,
+		reaction = 0.32,
 		range = 160,
 		jump_chance = 0.35,
 	},

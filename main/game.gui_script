@@ -158,8 +158,8 @@ function reset(self)
 	self.drop_side = 1
 	self.seed = self.seed + 1
 	self.rng = rng.new(self.seed)
-	self.p1 = new_fighter(640, 1, C.p1, C.p1_head)
-	self.p2 = new_fighter(960, -1, C.p2, C.p2_head)
+	self.p1 = new_fighter(560, 1, C.p1, C.p1_head)
+	self.p2 = new_fighter(1040, -1, C.p2, C.p2_head)
 	self.timer = T.fight.timer
 	self.phase = "fight"
 	self.result = nil
@@ -322,7 +322,11 @@ local function step_attack(f, other, self)
 end
 
 local function step_fighter(f, other, self, dt)
-	f.squash = math.max(0, (f.squash or 0) - dt)
+	if (f.squash or 0) > 0 then
+		f.squash = math.max(0, f.squash - dt)
+	elseif (f.squash or 0) < 0 then
+		f.squash = math.min(0, f.squash + dt)
+	end
 	f.flash = math.max(0, (f.flash or 0) - dt)
 	lean.tick_status(f, dt)
 	lean.step(f, dt, T)
@@ -387,10 +391,11 @@ local function bot_step(self, dt)
 end
 
 local function resolve_overlap(p1, p2)
+	if math.abs(p1.y - p2.y) > 100 then return end
 	local dx = p2.x - p1.x
 	local min = 140
 	if math.abs(dx) >= min then return end
-	local push = (min - math.abs(dx)) * 0.5
+	local push = (min - math.abs(dx)) * 0.2
 	local s = dx >= 0 and 1 or -1
 	p1.x = clamp(p1.x - s * push, T.arena.min_x, T.arena.max_x)
 	p2.x = clamp(p2.x + s * push, T.arena.min_x, T.arena.max_x)
@@ -445,7 +450,7 @@ local function render(self)
 	local dbg = string.format(
 		"FPS %d   %s   angle %.1f / %.1f   y %.0f   g %s   k %.1f   c %.2f   jump %.0f   recoil %.0f",
 		math.floor(self.fps + 0.5), self.mode, self.p1.angle, self.p2.angle, self.p1.y,
-		tostring(self.p1.grounded), T.lean.stiffness, T.lean.damping, T.jump.vx, T.attack.recoil
+		tostring(self.p1.grounded), T.lean.stiffness, T.lean.damping, T.jump.speed, T.attack.recoil
 	)
 	gui.set_text(n.debug, dbg)
 end
@@ -584,8 +589,8 @@ function on_input(self, action_id, action)
 		elseif action_id == hash("k_plus") then T.lean.stiffness = clamp(T.lean.stiffness + 1, 4, 40)
 		elseif action_id == hash("c_minus") then T.lean.damping = clamp(T.lean.damping - 0.2, 0.4, 12)
 		elseif action_id == hash("c_plus") then T.lean.damping = clamp(T.lean.damping + 0.2, 0.4, 12)
-		elseif action_id == hash("j_minus") then T.jump.vx = clamp(T.jump.vx - 20, 80, 500)
-		elseif action_id == hash("j_plus") then T.jump.vx = clamp(T.jump.vx + 20, 80, 500)
+		elseif action_id == hash("j_minus") then T.jump.speed = clamp(T.jump.speed - 20, 200, 900)
+		elseif action_id == hash("j_plus") then T.jump.speed = clamp(T.jump.speed + 20, 200, 900)
 		elseif action_id == hash("r_minus") then T.attack.recoil = clamp(T.attack.recoil - 10, 0, 300)
 		elseif action_id == hash("r_plus") then T.attack.recoil = clamp(T.attack.recoil + 10, 0, 300)
 		else handled = false

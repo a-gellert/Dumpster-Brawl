@@ -12,7 +12,7 @@
 ## Прыжок
 
 - Разрешён только на земле и без опрокидывания.
-- `vx = sin(rad(angle)) * jump_vx`, `vy = jump_vy`.
+- `vx = sin(rad(angle)) * speed`, `vy = cos(rad(angle)) * speed`, `speed = 620`, `gravity = 1350`.
 - Мёртвая зона `|angle| < 5°` — `vx = 0`.
 - Приземление: `ang_vel += clamp(vx / 300, -1, 1) * landing_kick`.
 

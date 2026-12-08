@@ -34,7 +34,12 @@ end
 
 function M.step(s, dt, t)
 	s.phase = (s.phase or 0) + t.lean.omega * dt
-	local target = t.lean.max_angle * math.sin(s.phase)
+	local target
+	if not s.grounded and s.launch_angle then
+		target = s.launch_angle
+	else
+		target = t.lean.max_angle * math.sin(s.phase)
+	end
 	local acc = -t.lean.stiffness * (s.angle - target) - t.lean.damping * s.ang_vel
 	s.ang_vel = s.ang_vel + acc * dt
 	s.angle = clamp(s.angle + s.ang_vel * dt, -t.lean.max_angle, t.lean.max_angle)
@@ -42,14 +47,18 @@ end
 
 function M.jump(s, t)
 	if not s.grounded or s.toppled > 0 then return false end
+	local speed = t.jump.speed or 620
 	local rad = math.rad(s.angle)
 	if math.abs(s.angle) < t.lean.deadzone then
 		s.vx = 0
+		s.vy = speed
 	else
-		s.vx = math.sin(rad) * t.jump.vx
+		s.vx = math.sin(rad) * speed
+		s.vy = math.cos(rad) * speed
 	end
-	s.vy = t.jump.vy
 	s.grounded = false
+	s.launch_angle = s.angle
+	s.squash = -0.08
 	return true
 end
 
@@ -58,8 +67,9 @@ function M.on_land(s, t)
 	s.vy = 0
 	local kick = clamp(s.vx / 300, -1, 1) * t.jump.landing_kick
 	s.ang_vel = s.ang_vel + kick
-	s.vx = 0
+	s.vx = s.vx * 0.35
 	s.squash = 0.12
+	s.launch_angle = nil
 end
 
 function M.on_attack(s, t)

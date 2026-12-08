@@ -54,7 +54,7 @@ s.vy = -50
 lean.on_land(s, T)
 eq(s.grounded, true, "landed")
 eq(s.vy, 0, "landed vy")
-eq(s.vx, 0, "landed vx")
+near(s.vx, 35, 0.001, "landed vx")
 
 -- hit adds angular impulse
 s = lean.new(T)
