@@ -32,6 +32,8 @@ function M.new(t, angle)
 		exhausted = 0,
 		arm_front = 24,
 		arm_front_v = 0,
+		elbow = 18,
+		elbow_v = 0,
 		arm_back = -15,
 		arm_back_v = 0,
 		head_lag = 0,
@@ -74,15 +76,21 @@ function M.step(s, dt, t)
 		end
 	end
 	if s.spinning then
-		s.arm_front_v = (s.spin_dir or 1) * (t.attack.spin_speed or 900)
+		s.arm_front_v = (s.spin_dir or 1) * (t.attack.spin_speed or 700)
 		s.arm_front = s.arm_front + s.arm_front_v * dt
 		if s.arm_front > 180 then s.arm_front = s.arm_front - 360 end
 		if s.arm_front < -180 then s.arm_front = s.arm_front + 360 end
+		local target = -26
+		s.elbow_v = s.elbow_v + (-140 * (s.elbow - target) - 12 * s.elbow_v) * dt
+		s.elbow = clamp(s.elbow + s.elbow_v * dt, -60, 60)
 	else
 		local hold_damp = (s.ragdoll or 0) > 0 and 2.5 or 5
 		s.arm_front_v = s.arm_front_v * math.exp(-hold_damp * dt)
 		if math.abs(s.arm_front_v) < 3 then s.arm_front_v = 0 end
 		s.arm_front = s.arm_front + s.arm_front_v * dt
+		s.elbow_v = s.elbow_v * math.exp(-hold_damp * dt)
+		if math.abs(s.elbow_v) < 2 then s.elbow_v = 0 end
+		s.elbow = clamp(s.elbow + s.elbow_v * dt, -60, 60)
 	end
 	s.arm_back_v = s.arm_back_v + (-k * (s.arm_back + 25) - damp * s.arm_back_v) * dt
 	s.arm_back = clamp(s.arm_back + s.arm_back_v * dt, -160, 120)
@@ -120,6 +128,7 @@ end
 function M.on_hit(s, dir, t)
 	s.ang_vel = s.ang_vel + dir * t.hit.impulse
 	s.arm_front_v = s.arm_front_v + dir * 320
+	s.elbow_v = s.elbow_v + dir * 220
 	s.arm_back_v = s.arm_back_v - dir * 280
 	s.head_lag_v = s.head_lag_v + dir * 220
 	s.ragdoll = math.max(s.ragdoll or 0, t.hit.ragdoll or 0.55)

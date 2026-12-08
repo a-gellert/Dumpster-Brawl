@@ -18,14 +18,14 @@ powershell -File tools/smoke.ps1 -Steps "wait:5;shot:boot" -Size 1600x900
 powershell -File tools/smoke.ps1 -Poki -Steps "wait:5;shot:boot"
 powershell -File tools/package.ps1            # dist/dumpster-brawl-web.zip
 node tools/gen_sprites.js --preview captures/sprites   # weapons, body, props
-node tools/gen_faces.js                        # profile faces
+node tools/gen_faces.js --preview captures/sprites   # profile faces
 ```
 
 ## Current state (phase 1)
 
 - Menu, campaign (6 segments × 5 fights), shop and saved progress.
 - Mouse/touch buttons in menus; on-screen JUMP / ATTACK in a fight.
-- Six arena palettes and eight fighter profiles.
+- Six arena palettes; eight fighters with shaded profile faces and two-segment arms.
 - Jump in the lean direction, spinning attack, damage, knockback, topple, KO.
 - Spin drains stamina; at zero the fighter is exhausted and cannot deal damage for a second.
 - Campaign AI approaches, jumps and spins; local PvP first to 5.

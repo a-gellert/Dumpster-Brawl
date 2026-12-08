@@ -86,28 +86,33 @@ s.angle = T.hit.topple_angle + 1
 lean.on_hit(s, 1, T)
 if not (s.toppled > 0) then error("strong lean should topple") end
 
--- spinning turns the arm, and the direction flips on the next spin
+-- spinning turns the arm, bends the elbow, and the direction flips on the next spin
 s = lean.new(T)
 s.spinning = true
 s.spin_dir = 1
 local a0 = s.arm_front
 lean.step(s, 0.02, T)
 if not (s.arm_front > a0) then error("spin should turn the arm one way") end
+for i = 1, 60 do lean.step(s, 1 / 60, T) end
+if not (s.elbow < 0) then error("spinning should bend the elbow back") end
 s.spin_dir = -1
 local a1 = s.arm_front
 lean.step(s, 0.02, T)
 if not (s.arm_front < a1) then error("spin direction should flip") end
 
--- a released arm stays where it was left
+-- a released arm and elbow stay where they were left
 s = lean.new(T)
 s.spinning = true
 s.spin_dir = 1
 for i = 1, 10 do lean.step(s, 1 / 60, T) end
 s.spinning = false
 s.arm_front_v = 0
+s.elbow_v = 0
 local held = s.arm_front
+local held_elbow = s.elbow
 for i = 1, 60 do lean.step(s, 1 / 60, T) end
 if math.abs(s.arm_front - held) > 0.01 then error("arm should stay where released") end
+if math.abs(s.elbow - held_elbow) > 0.01 then error("elbow should stay where released") end
 
 -- topple ticks down
 s.toppled = 0.1
