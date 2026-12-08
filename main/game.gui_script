@@ -5,6 +5,8 @@ local rng = require("game.core.rng")
 local weapons = require("game.core.weapons")
 local progress = require("game.meta.progress")
 local economy = require("game.meta.economy")
+local ads = require("game.platform.ads")
+local analytics = require("game.platform.analytics")
 local campaign_db = require("game.data.campaign_db")
 local fighters_db = require("game.data.fighters_db")
 local arenas_db = require("game.data.arenas_db")
@@ -122,8 +124,11 @@ function init(self)
 	self.campaign_done = self.progress.completed or false
 	self.last_result = nil
 	self.result_reward = 0
-	local sc = economy.SKINS[self.progress.skin].color
-	self.player_color = vmath.vector4(sc[1], sc[2], sc[3], 1)
+	self.reward_doubled = false
+	self.ad_busy = false
+	self.player_scale = 1
+	self.player_head = C.p1_head
+	update_player_color(self)
 	self.pvp_score = { p1 = 0, p2 = 0 }
 	self.sel = { p1 = "office", p2 = "babushka" }
 	self.select_side = "p1"
@@ -195,18 +200,23 @@ function init(self)
 	n.debug = label(vmath.vector3(24, 26, 0), "", 0.62, C.muted, gui.PIVOT_SW)
 
 	make_button(self, "menu_campaign", 800, 500, 460, 70, i18n.t("campaign"), function(s) show_screen(s, "campaign") end)
-	make_button(self, "menu_pvp", 800, 400, 460, 70, i18n.t("menu_pvp"), function(s) open_select(s) end)
+	make_button(self, "menu_pvp", 800, 400, 460, 70, i18n.t("menu_pvp"), function(s) open_select(s, "pvp") end)
 	make_button(self, "menu_shop", 800, 300, 460, 70, i18n.t("shop"), function(s) show_screen(s, "shop") end)
 
 	make_button(self, "camp_fight", 800, 380, 460, 70, i18n.t("fight_btn"), function(s) start_campaign_fight(s) end)
+	make_button(self, "camp_fighter", 800, 470, 460, 70, i18n.t("select_fighter"), function(s) open_select(s, "campaign") end)
 	make_button(self, "camp_shop", 800, 290, 460, 70, i18n.t("shop"), function(s) show_screen(s, "shop") end)
 	make_button(self, "camp_back", 800, 200, 460, 70, i18n.t("back_btn"), function(s) show_screen(s, "menu") end)
 
 	make_button(self, "result_next", 800, 380, 460, 70, i18n.t("next_btn"), function(s) result_confirm(s) end)
+	make_button(self, "result_double", 800, 470, 460, 70, i18n.t("ad_double"), function(s) double_reward(s) end)
 	make_button(self, "result_menu", 800, 290, 460, 70, i18n.t("menu_btn"), function(s) show_screen(s, "menu") end)
 
 	make_button(self, "shop_hp", 1130, 600, 340, 64, i18n.t("hp_up"), function(s)
-		if economy.buy_hp(s.progress) then progress.save(s.progress) end
+		if economy.buy_hp(s.progress) then
+			progress.save(s.progress)
+			analytics.shop("buy", "hp")
+		end
 	end)
 	make_button(self, "shop_skin1", 1130, 510, 340, 64, i18n.t("skin_default"), function(s) select_skin(s, "default") end)
 	make_button(self, "shop_skin2", 1130, 420, 340, 64, i18n.t("skin_blue"), function(s) select_skin(s, "blue") end)
@@ -278,8 +288,8 @@ function reset_round(self)
 	local enemy_color = vmath.vector4(ef.body[1], ef.body[2], ef.body[3], 1)
 	local enemy_head = vmath.vector4(ef.head[1], ef.head[2], ef.head[3], 1)
 	local p1_color = self.player_color
-	local p1_head = C.p1_head
-	local p1_scale = 1
+	local p1_head = self.player_head or C.p1_head
+	local p1_scale = self.player_scale or 1
 	if self.mode == "pvp" and self.pvp_p1_fighter then
 		local pf = fighters_db[self.pvp_p1_fighter]
 		if pf then
@@ -349,8 +359,8 @@ end
 function set_buttons(self, screen)
 	local map = {
 		menu = { "menu_campaign", "menu_pvp", "menu_shop" },
-		campaign = { "camp_fight", "camp_shop", "camp_back" },
-		result = { "result_next", "result_menu" },
+		campaign = { "camp_fight", "camp_fighter", "camp_shop", "camp_back" },
+		result = { "result_next", "result_double", "result_menu" },
 		shop = { "shop_hp", "shop_skin1", "shop_skin2", "shop_skin3", "shop_back" },
 		select = {
 			"sel_office", "sel_babushka", "sel_nerd", "sel_dacha",
@@ -362,6 +372,9 @@ function set_buttons(self, screen)
 	for _, key in ipairs(map[screen] or {}) do active[key] = true end
 	if screen == "campaign" and self.progress and self.progress.completed then
 		active["camp_fight"] = nil
+	end
+	if screen == "select" and self.select_mode == "campaign" then
+		active["sel_p2"] = nil
 	end
 	for key, b in pairs(self.buttons) do
 		local on = active[key] == true
@@ -388,12 +401,31 @@ end
 
 function result_confirm(self)
 	if self.last_result == "win" and not self.campaign_done then
-		start_campaign_fight(self)
+		analytics.ad("interstitial", "result_next")
+		ads.interstitial(function() start_campaign_fight(self) end)
 	elseif self.last_result == "lose" then
 		start_campaign_fight(self)
 	else
 		show_screen(self, "menu")
 	end
+end
+
+function double_reward(self)
+	if self.last_result ~= "win" or self.reward_doubled or self.ad_busy then return end
+	self.ad_busy = true
+	analytics.ad("offer", "double")
+	ads.rewarded(function(ok)
+		self.ad_busy = false
+		if ok then
+			self.progress.coins = self.progress.coins + self.result_reward
+			progress.save(self.progress)
+			self.reward_doubled = true
+			self.status_text = i18n.t("you_win") .. "  +" .. (self.result_reward * 2)
+			analytics.ad("complete", "double")
+		else
+			analytics.ad("decline", "double")
+		end
+	end)
 end
 
 function show_screen(self, name)
@@ -419,12 +451,14 @@ end
 function start_pvp_with(self, p1id, p2id)
 	self.pvp_p1_fighter = p1id
 	self.pvp_p2_fighter = p2id
+	analytics.fight_start("pvp", p1id .. ":" .. p2id, "park")
 	start_pvp(self)
 end
 
-function open_select(self)
+function open_select(self, mode)
+	self.select_mode = mode or "pvp"
 	self.select_side = "p1"
-	self.sel.p1 = self.sel.p1 or "office"
+	self.sel.p1 = self.progress.fighter or self.sel.p1 or "office"
 	self.sel.p2 = self.sel.p2 or "babushka"
 	show_screen(self, "select")
 	refresh_select_buttons(self)
@@ -454,7 +488,14 @@ function refresh_select_buttons(self)
 end
 
 function start_selected(self)
-	start_pvp_with(self, self.sel.p1, self.sel.p2)
+	if self.select_mode == "campaign" then
+		self.progress.fighter = self.sel.p1
+		progress.save(self.progress)
+		update_player_color(self)
+		start_campaign_fight(self)
+	else
+		start_pvp_with(self, self.sel.p1, self.sel.p2)
+	end
 end
 
 function start_campaign_fight(self)
@@ -466,6 +507,7 @@ function start_campaign_fight(self)
 	self.mode = "campaign"
 	self.campaign = campaign_db.segments[p.segment]
 	self.started = true
+	analytics.fight_start("campaign", self.campaign.fighter, self.campaign.arena)
 	reset_round(self)
 	show_screen(self, "fight")
 	poki.gameplay_start()
@@ -536,15 +578,19 @@ function select_skin(self, id)
 		economy.ensure_owned(p, id)
 		progress.save(p)
 		update_player_color(self)
+		analytics.shop("select", id)
 	elseif economy.can_buy_skin(p, id) then
 		economy.buy_skin(p, id)
 		progress.save(p)
 		update_player_color(self)
+		analytics.shop("buy", id)
 	end
 end
 
 function finish_campaign(self, p1_wins)
 	local p = self.progress
+	analytics.fight_end("campaign", p1_wins and "win" or "lose")
+	self.reward_doubled = false
 	if p1_wins then
 		local reward = self.campaign.reward or 20
 		p.coins = p.coins + reward
@@ -629,9 +675,13 @@ function update_screen_text(self)
 		gui.set_position(n.status, vmath.vector3(W * 0.5, 725, 0))
 		local p1 = fighters_db[self.sel.p1] or fighters_db.office
 		local p2 = fighters_db[self.sel.p2] or fighters_db.babushka
-		gui.set_text(n.status, i18n.t("select_fighter") .. "\n" ..
-			i18n.t("p1") .. ": " .. p1.name .. "   " .. i18n.t("p2") .. ": " .. p2.name .. "\n" ..
-			"1 / 2 - side")
+		local txt = i18n.t("select_fighter") .. "\n" .. i18n.t("p1") .. ": " .. p1.name
+		if self.select_mode == "pvp" then
+			txt = txt .. "   " .. i18n.t("p2") .. ": " .. p2.name .. "\n1 / 2 - side"
+		else
+			txt = txt .. "\nENTER - FIGHT"
+		end
+		gui.set_text(n.status, txt)
 		gui.set_scale(n.status, vmath.vector3(0.7, 0.7, 1))
 		gui.set_color(n.status, C.text)
 		gui.set_text(n.hint, "1/2 - side   ENTER - FIGHT   BACKSPACE - MENU")
@@ -662,6 +712,13 @@ function update_screen_text(self)
 			txt = i18n.t("menu_btn")
 		end
 		gui.set_text(self.buttons.result_next.label, txt)
+	end
+	if self.buttons.result_double then
+		local b = self.buttons.result_double
+		local on = (self.last_result == "win") and not self.reward_doubled and not self.campaign_done
+		b.enabled = on
+		gui.set_enabled(b.box, on)
+		gui.set_enabled(b.label, on)
 	end
 end
 
@@ -1039,6 +1096,7 @@ local function check_result(self)
 				self.phase = "result"
 				local key = s.p1 >= 5 and "p1_win" or "p2_win"
 				self.status_text = i18n.t(key) .. "  " .. s.p1 .. ":" .. s.p2 .. "\n" .. i18n.t("rematch")
+				analytics.fight_end("pvp", s.p1 >= 5 and "p1" or "p2")
 			else
 				self.phase = "round_end"
 				self.round_end_t = 1.5
@@ -1112,6 +1170,8 @@ function update(self, dt)
 end
 
 function on_input(self, action_id, action)
+	if poki.paused then return true end
+
 	if self.screen ~= "fight" and (action_id == hash("click") or action_id == hash("touch_multi")) then
 		if action.pressed then
 			local b = button_at(self, action.x, action.y)
@@ -1142,7 +1202,7 @@ function on_input(self, action_id, action)
 			if action_id == hash("back") then show_screen(self, "menu"); return true end
 		elseif s == "select" then
 			if action_id == hash("menu1") then set_select_side(self, "p1"); return true end
-			if action_id == hash("menu2") then set_select_side(self, "p2"); return true end
+			if action_id == hash("menu2") and self.select_mode == "pvp" then set_select_side(self, "p2"); return true end
 			if action_id == hash("confirm") then start_selected(self); return true end
 			if action_id == hash("back") then show_screen(self, "menu"); return true end
 		elseif s == "result" then
@@ -1190,13 +1250,6 @@ function on_input(self, action_id, action)
 		return false
 	end
 
-	if action_id == hash("weapon") then
-		if action.pressed then
-			weapons.equip(self.p1, weapons.random_id(self.rng))
-		end
-		return true
-	end
-
 	if action_id == hash("pause") then
 		if action.pressed then
 			self.paused = not self.paused
@@ -1212,22 +1265,6 @@ function on_input(self, action_id, action)
 			audio.set_enabled(self.sound)
 		end
 		return true
-	end
-
-	-- Debug-тюнинг: Q/E — жёсткость, Z/X — демпфирование, C/V — прыжок, B/N — отдача.
-	if action.pressed then
-		local handled = true
-		if action_id == hash("k_minus") then T.lean.stiffness = clamp(T.lean.stiffness - 1, 4, 40)
-		elseif action_id == hash("k_plus") then T.lean.stiffness = clamp(T.lean.stiffness + 1, 4, 40)
-		elseif action_id == hash("c_minus") then T.lean.damping = clamp(T.lean.damping - 0.2, 0.4, 12)
-		elseif action_id == hash("c_plus") then T.lean.damping = clamp(T.lean.damping + 0.2, 0.4, 12)
-		elseif action_id == hash("j_minus") then T.jump.speed = clamp(T.jump.speed - 20, 200, 900)
-		elseif action_id == hash("j_plus") then T.jump.speed = clamp(T.jump.speed + 20, 200, 900)
-		elseif action_id == hash("r_minus") then T.attack.recoil = clamp(T.attack.recoil - 10, 0, 300)
-		elseif action_id == hash("r_plus") then T.attack.recoil = clamp(T.attack.recoil + 10, 0, 300)
-		else handled = false
-		end
-		if handled then return true end
 	end
 
 	if action_id == hash("jump") then

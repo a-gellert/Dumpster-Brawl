@@ -18,6 +18,7 @@ function M.new()
 		wins = 0,
 		skins = { default = true },
 		skin = "default",
+		fighter = "office",
 		completed = false,
 	}
 end
@@ -33,6 +34,7 @@ local function normalize(p)
 	if type(p.skins) ~= "table" then p.skins = { default = true } end
 	p.skins.default = true
 	if type(p.skin) ~= "string" or not p.skins[p.skin] then p.skin = "default" end
+	if type(p.fighter) ~= "string" then p.fighter = "office" end
 	p.completed = p.completed == true
 	return p
 end

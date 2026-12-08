@@ -38,9 +38,16 @@ powershell -File tools/package.ps1            # dist/dumpster-brawl-web.zip
 
 - `1` campaign, `2` local PvP, `3` shop.
 - PvP opens fighter select: click a fighter, switch `P1`/`P2`, then `FIGHT`.
+- Campaign has its own fighter select for the player.
 - `Enter` fight / next / retry.
 - `U` buy HP upgrade in shop, `1`/`2`/`3` skins.
 - `Backspace` back / abort fight.
+
+## Ads
+
+- Rewarded `double coins` on the victory screen.
+- Interstitial on `Next` after a win; Poki controls frequency.
+- No ads during a fight or in the first fight.
 
 ## Controls
 
