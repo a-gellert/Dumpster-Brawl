@@ -4,6 +4,7 @@ package.path = "./?.lua;./?/init.lua;" .. package.path
 local suites = {
 	"tests.test_lean",
 	"tests.test_weapons",
+	"tests.test_meta",
 }
 
 for _, name in ipairs(suites) do

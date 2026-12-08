@@ -1,4 +1,27 @@
 key_trigger {
+  input: KEY_1
+  action: "menu1"
+}
+key_trigger {
+  input: KEY_2
+  action: "menu2"
+}
+key_trigger {
+  input: KEY_3
+  action: "menu3"
+}
+key_trigger {
+  input: KEY_ENTER
+  action: "confirm"
+}
+key_trigger {
+  input: KEY_U
+  action: "upgrade"
+}
+key_trigger {
+  input: KEY_BACKSPACE
+  action: "back"
+}key_trigger {
   input: KEY_W
   action: "jump"
 }

@@ -3,6 +3,9 @@
 local lean = require("game.core.lean")
 local rng = require("game.core.rng")
 local weapons = require("game.core.weapons")
+local progress = require("game.meta.progress")
+local economy = require("game.meta.economy")
+local campaign_db = require("game.data.campaign_db")
 local T = require("game.data.tuning")
 local i18n = require("game.platform.i18n")
 local poki = require("game.platform.poki")
@@ -66,7 +69,7 @@ local function label(pos, text, scale, color, pivot)
 	return n
 end
 
-local function new_fighter(x, facing, color, head_color)
+local function new_fighter(x, facing, color, head_color, max_hp)
 	local f = lean.new(T)
 	f.x = x
 	f.y = GROUND
@@ -75,6 +78,8 @@ local function new_fighter(x, facing, color, head_color)
 	f.phase = facing > 0 and 0 or math.pi
 	f.color = color
 	f.head_color = head_color
+	f.max_hp = max_hp or T.fight.hp
+	f.hp = f.max_hp
 	return f
 end
 
@@ -91,7 +96,15 @@ function init(self)
 	self.sound = true
 	self.seed = 12345
 	self.rng = rng.new(self.seed)
-	self.mode = "bot"
+	self.progress = progress.load()
+	self.screen = "menu"
+	self.mode = "campaign"
+	self.campaign = nil
+	self.campaign_done = self.progress.completed or false
+	self.last_result = nil
+	self.result_reward = 0
+	local sc = economy.SKINS[self.progress.skin].color
+	self.player_color = vmath.vector4(sc[1], sc[2], sc[3], 1)
 	self.pvp_score = { p1 = 0, p2 = 0 }
 	self.started = false
 	self.phase = "fight"
@@ -148,19 +161,30 @@ function init(self)
 
 	n.title = label(vmath.vector3(W * 0.5, H - 84, 0), i18n.t("title"), 1.9, C.gold)
 	n.subtitle = label(vmath.vector3(W * 0.5, H - 132, 0), i18n.t("subtitle"), 0.85, C.muted)
+	n.coins = label(vmath.vector3(24, H - 24, 0), "", 0.8, C.gold, gui.PIVOT_NW)
 	n.score = label(vmath.vector3(W * 0.5, H - 172, 0), "", 0.85, C.muted)
 	n.timer = label(vmath.vector3(W - 70, H - 84, 0), "60", 1.4, C.text, gui.PIVOT_E)
 	n.status = label(vmath.vector3(W * 0.5, H * 0.62, 0), "", 2.0, C.gold)
 	n.hint = label(vmath.vector3(W * 0.5, 74, 0), "P1: W jump / S attack     P2: UP jump / DOWN attack     P: bot / PvP     R: rematch", 0.72, C.muted)
 	n.debug = label(vmath.vector3(24, 26, 0), "", 0.62, C.muted, gui.PIVOT_SW)
 
-	reset(self)
+	reset_round(self)
+	show_screen(self, "menu")
 end
 
 local function update_names(self)
 	if not self.nodes then return end
-	gui.set_text(self.nodes.p1_name, self.mode == "pvp" and i18n.t("p1") or i18n.t("you"))
-	gui.set_text(self.nodes.p2_name, self.mode == "pvp" and i18n.t("p2") or i18n.t("bot"))
+	local p1_name = (self.mode == "pvp") and i18n.t("p1") or i18n.t("you")
+	local p2_name
+	if self.mode == "pvp" then
+		p2_name = i18n.t("p2")
+	elseif self.mode == "campaign" and self.campaign then
+		p2_name = self.campaign.opponent
+	else
+		p2_name = i18n.t("bot")
+	end
+	gui.set_text(self.nodes.p1_name, p1_name)
+	gui.set_text(self.nodes.p2_name, p2_name)
 end
 
 function reset_round(self)
@@ -170,8 +194,15 @@ function reset_round(self)
 	self.drops = {}
 	self.spawn_t = 3
 	self.drop_side = 1
-	self.p1 = new_fighter(560, 1, C.p1, C.p1_head)
-	self.p2 = new_fighter(1040, -1, C.p2, C.p2_head)
+	local player_hp = T.fight.hp
+	local enemy_hp = T.fight.hp
+	if self.mode == "campaign" then
+		player_hp = progress.max_hp(self.progress)
+		if self.campaign then enemy_hp = self.campaign.hp end
+	end
+	self.p1 = new_fighter(560, 1, self.player_color, C.p1_head, player_hp)
+	self.p2 = new_fighter(1040, -1, C.p2, C.p2_head, enemy_hp)
+	self.enemy_damage = (self.mode == "campaign" and self.campaign and self.campaign.damage) or 1
 	self.timer = T.fight.timer
 	self.phase = "fight"
 	self.result = nil
@@ -182,13 +213,14 @@ function reset_round(self)
 	self.p2_attack_buffer = 0
 	self.status_text = ""
 	self.round_end_t = 0
+	self.paused = false
 	update_names(self)
 end
 
 function reset(self)
 	self.seed = self.seed + 1
 	self.rng = rng.new(self.seed)
-	self.pvp_score = { p1 = 0, p2 = 0 }
+	if self.mode == "pvp" then self.pvp_score = { p1 = 0, p2 = 0 } end
 	self.paused = false
 	reset_round(self)
 	if self.started then poki.gameplay_start() end
@@ -199,6 +231,172 @@ function ensure_started(self)
 		self.started = true
 		poki.gameplay_start()
 	end
+end
+
+function set_fight_visible(self, on)
+	local n = self.nodes
+	if not n then return end
+	local keys = {
+		"p1_body", "p1_head", "p1_arrow", "p1_hp_bg", "p1_hp",
+		"p1_lean_bg", "p1_lean_marker", "p1_charge_bg", "p1_charge", "p1_weapon", "p1_name",
+		"p2_body", "p2_head", "p2_arrow", "p2_hp_bg", "p2_hp",
+		"p2_lean_bg", "p2_lean_marker", "p2_charge_bg", "p2_charge", "p2_weapon", "p2_name",
+	}
+	for _, key in ipairs(keys) do
+		if n[key] then gui.set_enabled(n[key], on) end
+	end
+	if n.score then gui.set_enabled(n.score, on and self.mode == "pvp") end
+	if n.timer then gui.set_enabled(n.timer, on and self.screen == "fight") end
+end
+
+function clear_drops(self)
+	for _, d in ipairs(self.drops or {}) do
+		gui.delete_node(d.node)
+	end
+	self.drops = {}
+end
+
+function show_screen(self, name)
+	self.screen = name
+	local fighting = (name == "fight" or name == "result")
+	set_fight_visible(self, fighting)
+	if not fighting then clear_drops(self) end
+	if name == "fight" then self.status_text = "" end
+end
+
+function start_pvp(self)
+	self.mode = "pvp"
+	self.campaign = nil
+	self.pvp_score = { p1 = 0, p2 = 0 }
+	self.started = true
+	reset_round(self)
+	show_screen(self, "fight")
+	poki.gameplay_start()
+end
+
+function start_campaign_fight(self)
+	local p = self.progress
+	if p.completed or p.segment > #campaign_db.segments then
+		show_screen(self, "menu")
+		return
+	end
+	self.mode = "campaign"
+	self.campaign = campaign_db.segments[p.segment]
+	self.started = true
+	reset_round(self)
+	show_screen(self, "fight")
+	poki.gameplay_start()
+end
+
+function update_player_color(self)
+	local c = economy.SKINS[self.progress.skin].color
+	self.player_color = vmath.vector4(c[1], c[2], c[3], 1)
+end
+
+function select_skin(self, id)
+	local p = self.progress
+	if p.skins[id] then
+		economy.ensure_owned(p, id)
+		progress.save(p)
+		update_player_color(self)
+	elseif economy.can_buy_skin(p, id) then
+		economy.buy_skin(p, id)
+		progress.save(p)
+		update_player_color(self)
+	end
+end
+
+function finish_campaign(self, p1_wins)
+	local p = self.progress
+	if p1_wins then
+		local reward = self.campaign.reward or 20
+		p.coins = p.coins + reward
+		p.wins = p.wins + 1
+		p.fight = p.fight + 1
+		if p.fight > campaign_db.fights_per_segment then
+			p.fight = 1
+			p.segment = p.segment + 1
+		end
+		if p.segment > #campaign_db.segments then
+			self.campaign_done = true
+			p.completed = true
+			p.segment = #campaign_db.segments
+			p.fight = campaign_db.fights_per_segment
+		end
+		progress.save(p)
+		self.last_result = "win"
+		self.result_reward = reward
+		self.status_text = i18n.t("you_win") .. "  +" .. reward
+	else
+		self.last_result = "lose"
+		self.result_reward = 0
+		self.status_text = i18n.t("you_lose")
+	end
+	self.phase = "result"
+	show_screen(self, "result")
+	poki.gameplay_stop()
+end
+
+function update_screen_text(self)
+	local n = self.nodes
+	local p = self.progress
+	local s = self.screen
+	if s == "fight" then
+		gui.set_text(n.status, self.status_text or "")
+		gui.set_scale(n.status, vmath.vector3(2, 2, 1))
+		gui.set_color(n.status, self.phase == "result" and C.gold or C.text)
+		gui.set_text(n.hint, "P1: W jump / S attack (hold to charge)   P2: UP / DOWN   BACKSPACE: menu")
+	elseif s == "menu" then
+		gui.set_text(n.status, i18n.t("menu_campaign") .. "\n" .. i18n.t("menu_pvp") .. "\n" .. i18n.t("menu_shop"))
+		gui.set_scale(n.status, vmath.vector3(1.6, 1.6, 1))
+		gui.set_color(n.status, C.gold)
+		gui.set_text(n.hint, "1 / 2 / 3")
+	elseif s == "campaign" then
+		local seg = campaign_db.segments[p.segment]
+		local opp = seg and seg.opponent or "-"
+		if p.completed then
+			gui.set_text(n.status, i18n.t("complete") .. "\n" .. i18n.t("back"))
+		else
+			gui.set_text(n.status, string.format(
+				"%s %d/6   %s %d/5\n%s: %s\n%s: %d   %s: %d\n%s\n%s",
+				i18n.t("campaign"), p.segment, i18n.t("fight_no"), p.fight,
+				i18n.t("enemy"), opp,
+				i18n.t("hp"), progress.max_hp(p), i18n.t("coins"), p.coins,
+				i18n.t("confirm"), i18n.t("back")
+			))
+		end
+		gui.set_scale(n.status, vmath.vector3(1.0, 1.0, 1))
+		gui.set_color(n.status, C.text)
+		gui.set_text(n.hint, "3 - SHOP   BACKSPACE - MENU")
+	elseif s == "shop" then
+		local cost = economy.hp_cost(p.hp_level)
+		local lines = {
+			i18n.t("shop"),
+			string.format("%s: %d   %s: %d", i18n.t("hp"), progress.max_hp(p), i18n.t("coins"), p.coins),
+			string.format("%s: %s", i18n.t("hp_up"), cost and tostring(cost) or i18n.t("owned")),
+			"1 DEFAULT",
+			"2 BLUE 150",
+			"3 GREEN 250",
+			"U - BUY HP   1/2/3 - SKIN",
+			i18n.t("back"),
+		}
+		gui.set_text(n.status, table.concat(lines, "\n"))
+		gui.set_scale(n.status, vmath.vector3(0.95, 0.95, 1))
+		gui.set_color(n.status, C.text)
+		gui.set_text(n.hint, "")
+	elseif s == "result" then
+		local extra = i18n.t("next")
+		if self.last_result == "lose" then
+			extra = i18n.t("retry")
+		elseif self.campaign_done then
+			extra = i18n.t("complete")
+		end
+		gui.set_text(n.status, (self.status_text or "") .. "\n" .. extra)
+		gui.set_scale(n.status, vmath.vector3(1.6, 1.6, 1))
+		gui.set_color(n.status, C.gold)
+		gui.set_text(n.hint, i18n.t("back"))
+	end
+	gui.set_text(n.coins, i18n.t("coins") .. ": " .. p.coins)
 end
 
 local function spawn_drop(self)
@@ -329,6 +527,9 @@ local function try_hit(attacker, defender, self)
 	local p = attacker.attack_power or 0
 	local dmg = math.floor(st.damage * (1 + T.attack.charge_damage * p))
 	local kb = st.knockback * (1 + T.attack.charge_knockback * p)
+	if attacker == self.p2 and self.mode == "campaign" then
+		dmg = math.max(1, math.floor(dmg * (self.enemy_damage or 1)))
+	end
 	if not defender.grounded then
 		dmg = math.floor(dmg * 1.2)
 		kb = kb * 1.5
@@ -432,7 +633,8 @@ local function bot_step(self, dt)
 
 	b.bot_timer = b.bot_timer - dt
 	if b.bot_timer > 0 then return end
-	b.bot_timer = T.bot.reaction
+	local reaction = (self.mode == "campaign" and self.campaign and self.campaign.ai) or T.bot.reaction
+	b.bot_timer = reaction
 
 	local target_x = p.x
 	local want = T.bot.range
@@ -498,7 +700,7 @@ local function render_fighter(f, body, head, arrow, hp_bg, hp, lean_bg, lean_mar
 	local bar_y = f.y + 224
 	gui.set_position(hp_bg, vmath.vector3(bar_x, bar_y, 0))
 	gui.set_position(hp, vmath.vector3(bar_x, bar_y, 0))
-	local ratio = clamp(f.hp / T.fight.hp, 0, 1)
+	local ratio = clamp(f.hp / (f.max_hp or T.fight.hp), 0, 1)
 	gui.set_size(hp, vmath.vector3(150 * ratio, 12, 0))
 	gui.set_color(hp, ratio > 0.35 and C.hp_ok or C.hp_bad)
 	gui.set_position(name, vmath.vector3(f.x, bar_y + 30, 0))
@@ -525,26 +727,23 @@ end
 
 local function render(self)
 	local n = self.nodes
-	render_fighter(self.p1, n.p1_body, n.p1_head, n.p1_arrow, n.p1_hp_bg, n.p1_hp, n.p1_lean_bg, n.p1_lean_marker, n.p1_charge_bg, n.p1_charge, n.p1_name)
-	render_fighter(self.p2, n.p2_body, n.p2_head, n.p2_arrow, n.p2_hp_bg, n.p2_hp, n.p2_lean_bg, n.p2_lean_marker, n.p2_charge_bg, n.p2_charge, n.p2_name)
-	render_weapon(self.p1, n.p1_weapon)
-	render_weapon(self.p2, n.p2_weapon)
+	local fighting = (self.screen == "fight" or self.screen == "result")
+	if fighting then
+		render_fighter(self.p1, n.p1_body, n.p1_head, n.p1_arrow, n.p1_hp_bg, n.p1_hp, n.p1_lean_bg, n.p1_lean_marker, n.p1_charge_bg, n.p1_charge, n.p1_name)
+		render_fighter(self.p2, n.p2_body, n.p2_head, n.p2_arrow, n.p2_hp_bg, n.p2_hp, n.p2_lean_bg, n.p2_lean_marker, n.p2_charge_bg, n.p2_charge, n.p2_name)
+		render_weapon(self.p1, n.p1_weapon)
+		render_weapon(self.p2, n.p2_weapon)
+	end
 
 	gui.set_text(n.timer, string.format("%d", math.max(0, math.ceil(self.timer))))
 	local score_text = ""
-	if self.mode == "pvp" then
+	if self.mode == "pvp" and self.screen == "fight" then
 		score_text = string.format("%s %d : %d %s", i18n.t("p1"), self.pvp_score.p1, self.pvp_score.p2, i18n.t("p2"))
 	end
 	gui.set_text(n.score, score_text)
-	gui.set_text(n.status, self.status_text or "")
-	gui.set_color(n.status, self.phase == "result" and C.gold or C.text)
+	update_screen_text(self)
 
-	local dbg = string.format(
-		"FPS %d   %s   angle %.1f / %.1f   y %.0f   g %s   k %.1f   c %.2f   jump %.0f   recoil %.0f",
-		math.floor(self.fps + 0.5), self.mode, self.p1.angle, self.p2.angle, self.p1.y,
-		tostring(self.p1.grounded), T.lean.stiffness, T.lean.damping, T.jump.speed, T.attack.recoil
-	)
-	gui.set_text(n.debug, dbg)
+	gui.set_text(n.debug, "")
 end
 
 local function check_result(self)
@@ -557,6 +756,11 @@ local function check_result(self)
 			p1_wins = p2_dead
 		else
 			p1_wins = self.p1.hp >= self.p2.hp
+		end
+
+		if self.mode == "campaign" then
+			finish_campaign(self, p1_wins)
+			return
 		end
 
 		if self.mode == "pvp" then
@@ -593,7 +797,7 @@ function update(self, dt)
 	self.fps = self.fps * 0.9 + (1 / math.max(dt, 0.001)) * 0.1
 	if self.hit_flash > 0 then self.hit_flash = math.max(0, self.hit_flash - dt) end
 
-	if self.phase == "fight" and not self.paused then
+	if self.phase == "fight" and not self.paused and self.screen == "fight" then
 		self.p1_jump_buffer = math.max(0, self.p1_jump_buffer - dt)
 		self.p1_attack_buffer = math.max(0, self.p1_attack_buffer - dt)
 		self.p2_jump_buffer = math.max(0, self.p2_jump_buffer - dt)
@@ -628,7 +832,7 @@ function update(self, dt)
 		check_result(self)
 	end
 
-	if self.phase == "round_end" and not self.paused then
+	if self.phase == "round_end" and not self.paused and self.screen == "fight" then
 		self.round_end_t = (self.round_end_t or 0) - dt
 		if self.round_end_t <= 0 then
 			reset_round(self)
@@ -640,6 +844,48 @@ function update(self, dt)
 end
 
 function on_input(self, action_id, action)
+	if self.screen ~= "fight" then
+		if not action.pressed then return false end
+		local s = self.screen
+		if s == "menu" then
+			if action_id == hash("menu1") then show_screen(self, "campaign"); return true end
+			if action_id == hash("menu2") then start_pvp(self); return true end
+			if action_id == hash("menu3") then show_screen(self, "shop"); return true end
+		elseif s == "campaign" then
+			if action_id == hash("confirm") then start_campaign_fight(self); return true end
+			if action_id == hash("menu3") then show_screen(self, "shop"); return true end
+			if action_id == hash("back") then show_screen(self, "menu"); return true end
+		elseif s == "shop" then
+			if action_id == hash("upgrade") then
+				if economy.buy_hp(self.progress) then progress.save(self.progress) end
+				return true
+			end
+			if action_id == hash("menu1") then select_skin(self, "default"); return true end
+			if action_id == hash("menu2") then select_skin(self, "blue"); return true end
+			if action_id == hash("menu3") then select_skin(self, "green"); return true end
+			if action_id == hash("back") then show_screen(self, "menu"); return true end
+		elseif s == "result" then
+			if action_id == hash("confirm") then
+				if self.last_result == "win" and not self.campaign_done then
+					start_campaign_fight(self)
+				elseif self.last_result == "lose" then
+					start_campaign_fight(self)
+				else
+					show_screen(self, "menu")
+				end
+				return true
+			end
+			if action_id == hash("back") then show_screen(self, "menu"); return true end
+		end
+		return false
+	end
+
+	if action_id == hash("back") and action.pressed then
+		show_screen(self, "menu")
+		poki.gameplay_stop()
+		return true
+	end
+
 	if action_id == hash("touch_multi") then
 		if action.pressed then
 			ensure_started(self)
@@ -666,11 +912,7 @@ function on_input(self, action_id, action)
 	end
 
 	if action_id == hash("mode") then
-		if action.pressed then
-			self.mode = (self.mode == "bot") and "pvp" or "bot"
-			reset(self)
-		end
-		return true
+		return false
 	end
 
 	if action_id == hash("weapon") then

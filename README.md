@@ -21,15 +21,24 @@ powershell -File tools/package.ps1            # dist/dumpster-brawl-web.zip
 
 ## Current state (phase 1)
 
+- Menu, campaign (6 segments × 5 fights), shop and saved progress.
 - Arena, ground, two roly-poly placeholders.
 - Driven lean spring with debug hotkeys:
   - `Q`/`E` stiffness, `Z`/`X` damping, `C`/`V` jump power, `B`/`N` recoil.
-- Jump in the lean direction, attack, damage, knockback, topple, KO.
+- Jump in the lean direction, charged attack, damage, knockback, topple, KO.
 - Bot opponent, local PvP first to 5.
 - Poki SDK wrapper and mock, smoke with `-Poki`.
 - Park arena with pond/road ring-out edges.
 - Six weapons with drops, durability and pickup.
 - Hold attack to charge a heavy strike.
+- Coins, 5 HP upgrades, 3 skins, save/load progress.
+
+## Menus
+
+- `1` campaign, `2` local PvP, `3` shop.
+- `Enter` fight / next / retry.
+- `U` buy HP upgrade in shop, `1`/`2`/`3` skins.
+- `Backspace` back / abort fight.
 
 ## Controls
 
