@@ -1,9 +1,9 @@
-# Duel 4x4 - release web bundle.
+# Dumpster Brawl - release web bundle.
 # Builds release, patches the web bundle (icon/favicon/Poki) and zips it for upload.
 #
 #   powershell -ExecutionPolicy Bypass -File tools/package.ps1
 #
-# Output: dist/duel4x4-web.zip
+# Output: dist/dumpster-brawl-web.zip
 
 param(
     [string]$Out = "dist"
@@ -22,7 +22,7 @@ try {
 
     $dist = Join-Path $root $Out
     New-Item -ItemType Directory -Force -Path $dist | Out-Null
-    $zip = Join-Path $dist "duel4x4-web.zip"
+    $zip = Join-Path $dist "dumpster-brawl-web.zip"
     if (Test-Path $zip) { Remove-Item $zip -Force }
 
     Compress-Archive -Path (Join-Path $index.DirectoryName "*") -DestinationPath $zip -CompressionLevel Optimal
