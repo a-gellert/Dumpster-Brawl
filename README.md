@@ -25,15 +25,16 @@ powershell -File tools/package.ps1            # dist/dumpster-brawl-web.zip
 - Driven lean spring with debug hotkeys:
   - `Q`/`E` stiffness, `Z`/`X` damping, `C`/`V` jump power, `B`/`N` recoil.
 - Jump in the lean direction, attack, damage, knockback, topple, KO.
-- Bot opponent, local PvP controls reserved.
+- Bot opponent, local PvP first to 5.
 - Poki SDK wrapper and mock, smoke with `-Poki`.
 - Park arena with pond/road ring-out edges.
 - Six weapons with drops, durability and pickup.
+- Hold attack to charge a heavy strike.
 
 ## Controls
 
-- P1: `W` jump, `S` attack.
-- P2: `↑` jump, `↓` attack.
+- P1: `W` jump, `S` attack (hold to charge).
+- P2: `↑` jump, `↓` attack (hold to charge).
 - `R` rematch, `Esc` pause, `M` mute.
 
 ## Layout

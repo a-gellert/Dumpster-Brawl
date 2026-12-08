@@ -22,6 +22,11 @@ return {
 		range = 170,
 		damage = 8,
 		knockback = 220,
+		charge_time = 0.6,
+		charge_damage = 0.8,
+		charge_knockback = 0.5,
+		charge_windup = 0.4,
+		charge_recovery = 0.5,
 	},
 	hit = {
 		impulse = 120,

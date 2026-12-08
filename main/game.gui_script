@@ -92,6 +92,7 @@ function init(self)
 	self.seed = 12345
 	self.rng = rng.new(self.seed)
 	self.mode = "bot"
+	self.pvp_score = { p1 = 0, p2 = 0 }
 	self.started = false
 	self.phase = "fight"
 	self.result = nil
@@ -124,6 +125,10 @@ function init(self)
 	n.p1_hp = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 12, 0), C.hp_ok, gui.PIVOT_W)
 	n.p1_lean_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 6, 0), C.HP_BG, gui.PIVOT_W)
 	n.p1_lean_marker = box(vmath.vector3(0, 0, 0), vmath.vector3(8, 16, 0), C.gold, gui.PIVOT_CENTER)
+	n.p1_charge_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 5, 0), C.HP_BG, gui.PIVOT_W)
+	n.p1_charge = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 5, 0), C.gold, gui.PIVOT_W)
+	gui.set_enabled(n.p1_charge_bg, false)
+	gui.set_enabled(n.p1_charge, false)
 	n.p1_name = label(vmath.vector3(0, 0, 0), i18n.t("you"), 0.8, C.text)
 
 	n.p2_body = tex(vmath.vector3(0, 0, 0), vmath.vector3(112, 152, 0), C.p2, gui.PIVOT_S, "circle")
@@ -135,10 +140,15 @@ function init(self)
 	n.p2_hp = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 12, 0), C.hp_ok, gui.PIVOT_W)
 	n.p2_lean_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 6, 0), C.HP_BG, gui.PIVOT_W)
 	n.p2_lean_marker = box(vmath.vector3(0, 0, 0), vmath.vector3(8, 16, 0), C.gold, gui.PIVOT_CENTER)
+	n.p2_charge_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 5, 0), C.HP_BG, gui.PIVOT_W)
+	n.p2_charge = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 5, 0), C.gold, gui.PIVOT_W)
+	gui.set_enabled(n.p2_charge_bg, false)
+	gui.set_enabled(n.p2_charge, false)
 	n.p2_name = label(vmath.vector3(0, 0, 0), i18n.t("bot"), 0.8, C.text)
 
 	n.title = label(vmath.vector3(W * 0.5, H - 84, 0), i18n.t("title"), 1.9, C.gold)
 	n.subtitle = label(vmath.vector3(W * 0.5, H - 132, 0), i18n.t("subtitle"), 0.85, C.muted)
+	n.score = label(vmath.vector3(W * 0.5, H - 172, 0), "", 0.85, C.muted)
 	n.timer = label(vmath.vector3(W - 70, H - 84, 0), "60", 1.4, C.text, gui.PIVOT_E)
 	n.status = label(vmath.vector3(W * 0.5, H * 0.62, 0), "", 2.0, C.gold)
 	n.hint = label(vmath.vector3(W * 0.5, 74, 0), "P1: W jump / S attack     P2: UP jump / DOWN attack     P: bot / PvP     R: rematch", 0.72, C.muted)
@@ -153,28 +163,34 @@ local function update_names(self)
 	gui.set_text(self.nodes.p2_name, self.mode == "pvp" and i18n.t("p2") or i18n.t("bot"))
 end
 
-function reset(self)
+function reset_round(self)
 	for _, d in ipairs(self.drops or {}) do
 		gui.delete_node(d.node)
 	end
 	self.drops = {}
 	self.spawn_t = 3
 	self.drop_side = 1
-	self.seed = self.seed + 1
-	self.rng = rng.new(self.seed)
 	self.p1 = new_fighter(560, 1, C.p1, C.p1_head)
 	self.p2 = new_fighter(1040, -1, C.p2, C.p2_head)
 	self.timer = T.fight.timer
 	self.phase = "fight"
 	self.result = nil
-	self.paused = false
 	self.hit_flash = 0
 	self.p1_jump_buffer = 0
 	self.p1_attack_buffer = 0
 	self.p2_jump_buffer = 0
 	self.p2_attack_buffer = 0
 	self.status_text = ""
+	self.round_end_t = 0
 	update_names(self)
+end
+
+function reset(self)
+	self.seed = self.seed + 1
+	self.rng = rng.new(self.seed)
+	self.pvp_score = { p1 = 0, p2 = 0 }
+	self.paused = false
+	reset_round(self)
 	if self.started then poki.gameplay_start() end
 end
 
@@ -252,26 +268,53 @@ local function render_weapon(f, node)
 		return
 	end
 	gui.set_enabled(node, true)
-	gui.set_color(node, vmath.vector4(w.color[1], w.color[2], w.color[3], 1))
-	gui.set_size(node, vmath.vector3(w.length, w.thickness, 0))
+	local p = f.attack_power or 0
+	if f.charging then
+		gui.set_color(node, C.gold)
+	else
+		gui.set_color(node, vmath.vector4(w.color[1], w.color[2], w.color[3], 1))
+	end
+	gui.set_size(node, vmath.vector3(w.length * (1 + 0.3 * p), w.thickness, 0))
 	local rad = math.rad(f.angle)
 	local hx = f.x + f.facing * 55 + math.sin(rad) * 90
 	local hy = f.y + math.cos(rad) * 90
 	gui.set_position(node, vmath.vector3(hx, hy, 0))
 	local swing = 0
 	if f.attack == "windup" then swing = -35
-	elseif f.attack == "active" then swing = 45
+	elseif f.attack == "active" then swing = 45 + 25 * p
 	elseif f.attack == "recovery" then swing = 15
 	end
 	gui.set_rotation(node, vmath.vector3(0, 0, -f.angle + (f.facing > 0 and -28 or 28) + swing * f.facing))
 end
 
-local function start_attack(f)
+local function start_attack(f, charge)
 	if f.attack == "idle" and f.toppled <= 0 then
+		local p = clamp((charge or 0) / T.attack.charge_time, 0, 1)
+		f.attack_power = p
 		f.attack = "windup"
 		f.attack_t = 0
 		f.hit_done = false
 		lean.on_attack(f, T)
+	end
+end
+
+local function begin_charge(f)
+	if f.attack == "idle" and f.toppled <= 0 then
+		f.charging = true
+		f.charge = 0
+	end
+end
+
+local function release_charge(f)
+	if f.charging then
+		local c = f.charge or 0
+		if f.attack == "idle" and f.toppled <= 0 then
+			start_attack(f, c)
+		else
+			f.queued_charge = c
+		end
+		f.charging = false
+		f.charge = 0
 	end
 end
 
@@ -283,8 +326,9 @@ local function try_hit(attacker, defender, self)
 	if dx * attacker.facing < -8 then return end
 	if math.abs(defender.y - attacker.y) > 150 then return end
 
-	local dmg = st.damage
-	local kb = st.knockback
+	local p = attacker.attack_power or 0
+	local dmg = math.floor(st.damage * (1 + T.attack.charge_damage * p))
+	local kb = st.knockback * (1 + T.attack.charge_knockback * p)
 	if not defender.grounded then
 		dmg = math.floor(dmg * 1.2)
 		kb = kb * 1.5
@@ -308,9 +352,12 @@ local function step_attack(f, other, self)
 		return
 	end
 	local st = weapons.stats(f, T)
+	local p = f.attack_power or 0
+	local windup = st.windup * (1 + T.attack.charge_windup * p)
+	local recovery = st.recovery * (1 + T.attack.charge_recovery * p)
 	f.attack_t = f.attack_t + self.dt
 	if f.attack == "windup" then
-		if f.attack_t >= st.windup then
+		if f.attack_t >= windup then
 			f.attack = "active"
 			f.attack_t = 0
 		end
@@ -324,9 +371,15 @@ local function step_attack(f, other, self)
 			f.attack_t = 0
 		end
 	elseif f.attack == "recovery" then
-		if f.attack_t >= st.recovery then
+		if f.attack_t >= recovery then
 			f.attack = "idle"
 			f.attack_t = 0
+			f.attack_power = 0
+			if f.queued_charge then
+				local c = f.queued_charge
+				f.queued_charge = nil
+				start_attack(f, c)
+			end
 		end
 	end
 end
@@ -338,6 +391,14 @@ local function step_fighter(f, other, self, dt)
 		f.squash = math.min(0, f.squash + dt)
 	end
 	f.flash = math.max(0, (f.flash or 0) - dt)
+	if f.charging then
+		if f.toppled > 0 or f.attack ~= "idle" then
+			f.charging = false
+			f.charge = 0
+		else
+			f.charge = math.min(f.charge + dt, T.attack.charge_time)
+		end
+	end
 	lean.tick_status(f, dt)
 	lean.step(f, dt, T)
 	f.facing = (other.x >= f.x) and 1 or -1
@@ -394,7 +455,7 @@ local function bot_step(self, dt)
 	else
 		if not going_for_drop then
 			if b.attack == "idle" and rng.chance(self.rng, 0.85) then
-				start_attack(b)
+				start_attack(b, 0)
 			end
 			if b.grounded and rng.chance(self.rng, 0.06) then
 				lean.jump(b, T)
@@ -414,7 +475,7 @@ local function resolve_overlap(p1, p2)
 	p2.x = p2.x + s * push
 end
 
-local function render_fighter(f, body, head, arrow, hp_bg, hp, lean_bg, lean_marker, name)
+local function render_fighter(f, body, head, arrow, hp_bg, hp, lean_bg, lean_marker, charge_bg, charge, name)
 	local rad = math.rad(f.angle)
 	gui.set_position(body, vmath.vector3(f.x, f.y, 0))
 	gui.set_rotation(body, vmath.vector3(0, 0, -f.angle))
@@ -430,8 +491,8 @@ local function render_fighter(f, body, head, arrow, hp_bg, hp, lean_bg, lean_mar
 	local sy = 1 - 0.22 * k
 	gui.set_scale(body, vmath.vector3(sx, sy, 1))
 	gui.set_scale(head, vmath.vector3(sx, sy, 1))
-	gui.set_color(body, (f.flash or 0) > 0 and C.text or f.color)
-	gui.set_color(head, (f.flash or 0) > 0 and C.text or f.head_color)
+	gui.set_color(body, (f.flash or 0) > 0 and C.text or (f.charging and C.gold or f.color))
+	gui.set_color(head, (f.flash or 0) > 0 and C.text or (f.charging and C.gold or f.head_color))
 
 	local bar_x = f.x - 75
 	local bar_y = f.y + 224
@@ -447,16 +508,34 @@ local function render_fighter(f, body, head, arrow, hp_bg, hp, lean_bg, lean_mar
 	local lean_x = f.x + (f.angle / T.lean.max_angle) * 70
 	gui.set_position(lean_marker, vmath.vector3(lean_x, gauge_y, 0))
 	gui.set_color(lean_marker, f.angle >= 0 and C.gold or C.hp_bad)
+
+	if f.charging then
+		local cy = f.y + 186
+		local cw = 150 * clamp((f.charge or 0) / T.attack.charge_time, 0, 1)
+		gui.set_enabled(charge_bg, true)
+		gui.set_enabled(charge, true)
+		gui.set_position(charge_bg, vmath.vector3(bar_x, cy, 0))
+		gui.set_position(charge, vmath.vector3(bar_x, cy, 0))
+		gui.set_size(charge, vmath.vector3(cw, 5, 0))
+	else
+		gui.set_enabled(charge_bg, false)
+		gui.set_enabled(charge, false)
+	end
 end
 
 local function render(self)
 	local n = self.nodes
-	render_fighter(self.p1, n.p1_body, n.p1_head, n.p1_arrow, n.p1_hp_bg, n.p1_hp, n.p1_lean_bg, n.p1_lean_marker, n.p1_name)
-	render_fighter(self.p2, n.p2_body, n.p2_head, n.p2_arrow, n.p2_hp_bg, n.p2_hp, n.p2_lean_bg, n.p2_lean_marker, n.p2_name)
+	render_fighter(self.p1, n.p1_body, n.p1_head, n.p1_arrow, n.p1_hp_bg, n.p1_hp, n.p1_lean_bg, n.p1_lean_marker, n.p1_charge_bg, n.p1_charge, n.p1_name)
+	render_fighter(self.p2, n.p2_body, n.p2_head, n.p2_arrow, n.p2_hp_bg, n.p2_hp, n.p2_lean_bg, n.p2_lean_marker, n.p2_charge_bg, n.p2_charge, n.p2_name)
 	render_weapon(self.p1, n.p1_weapon)
 	render_weapon(self.p2, n.p2_weapon)
 
 	gui.set_text(n.timer, string.format("%d", math.max(0, math.ceil(self.timer))))
+	local score_text = ""
+	if self.mode == "pvp" then
+		score_text = string.format("%s %d : %d %s", i18n.t("p1"), self.pvp_score.p1, self.pvp_score.p2, i18n.t("p2"))
+	end
+	gui.set_text(n.score, score_text)
 	gui.set_text(n.status, self.status_text or "")
 	gui.set_color(n.status, self.phase == "result" and C.gold or C.text)
 
@@ -479,17 +558,27 @@ local function check_result(self)
 		else
 			p1_wins = self.p1.hp >= self.p2.hp
 		end
-		self.phase = "result"
-		self.result = p1_wins and "win" or "lose"
-		local key
+
 		if self.mode == "pvp" then
-			key = p1_wins and "p1_win" or "p2_win"
+			local s = self.pvp_score
+			if p1_wins then s.p1 = s.p1 + 1 else s.p2 = s.p2 + 1 end
+			self.result = p1_wins and "win" or "lose"
+			if s.p1 >= 5 or s.p2 >= 5 then
+				self.phase = "result"
+				local key = s.p1 >= 5 and "p1_win" or "p2_win"
+				self.status_text = i18n.t(key) .. "  " .. s.p1 .. ":" .. s.p2 .. "\n" .. i18n.t("rematch")
+			else
+				self.phase = "round_end"
+				self.round_end_t = 1.5
+				self.status_text = string.format("%s %d : %d %s", i18n.t("p1"), s.p1, s.p2, i18n.t("p2"))
+			end
+			poki.gameplay_stop()
 		else
-			key = p1_wins and "you_win" or "you_lose"
-		end
-		self.status_text = i18n.t(key) .. "\n" .. i18n.t("rematch")
-		poki.gameplay_stop()
-		if self.mode ~= "pvp" then
+			self.phase = "result"
+			self.result = p1_wins and "win" or "lose"
+			local key = p1_wins and "you_win" or "you_lose"
+			self.status_text = i18n.t(key) .. "\n" .. i18n.t("rematch")
+			poki.gameplay_stop()
 			audio.play(p1_wins and "win" or "lose", { gain = 0.9 })
 		end
 	end
@@ -515,7 +604,7 @@ function update(self, dt)
 			self.p1_jump_buffer = 0
 		end
 		if self.p1_attack_buffer > 0 then
-			start_attack(self.p1)
+			start_attack(self.p1, 0)
 			self.p1_attack_buffer = 0
 		end
 
@@ -525,7 +614,7 @@ function update(self, dt)
 				self.p2_jump_buffer = 0
 			end
 			if self.p2_attack_buffer > 0 then
-				start_attack(self.p2)
+				start_attack(self.p2, 0)
 				self.p2_attack_buffer = 0
 			end
 		end
@@ -539,6 +628,14 @@ function update(self, dt)
 		check_result(self)
 	end
 
+	if self.phase == "round_end" and not self.paused then
+		self.round_end_t = (self.round_end_t or 0) - dt
+		if self.round_end_t <= 0 then
+			reset_round(self)
+			poki.gameplay_start()
+		end
+	end
+
 	render(self)
 end
 
@@ -549,9 +646,14 @@ function on_input(self, action_id, action)
 			local w = select(1, window.get_size())
 			if action.x < w * 0.5 then
 				self.p1_jump_buffer = 0.12
+				self.touch_charging = false
 			else
-				self.p1_attack_buffer = 0.12
+				begin_charge(self.p1)
+				self.touch_charging = true
 			end
+		elseif action.released and self.touch_charging then
+			release_charge(self.p1)
+			self.touch_charging = false
 		end
 		return true
 	end
@@ -628,14 +730,20 @@ function on_input(self, action_id, action)
 	if action_id == hash("attack") then
 		if action.pressed then
 			ensure_started(self)
-			self.p1_attack_buffer = 0.12
+			begin_charge(self.p1)
+		end
+		if action.released then
+			release_charge(self.p1)
 		end
 		return true
 	end
 	if action_id == hash("attack2") then
 		if action.pressed then
 			ensure_started(self)
-			self.p2_attack_buffer = 0.12
+			begin_charge(self.p2)
+		end
+		if action.released then
+			release_charge(self.p2)
 		end
 		return true
 	end
