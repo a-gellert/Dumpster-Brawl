@@ -40,6 +40,7 @@ return {
 	skin_default = "ОБЫЧНЫЙ",
 	skin_blue = "СИНИЙ 150",
 	skin_green = "ЗЕЛЁНЫЙ 250",
+	select_fighter = "ВЫБОР БОЙЦА",
 	jump_btn = "ПРЫЖОК",
 	attack_btn = "АТАКА",
 }

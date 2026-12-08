@@ -37,6 +37,7 @@ powershell -File tools/package.ps1            # dist/dumpster-brawl-web.zip
 ## Menus
 
 - `1` campaign, `2` local PvP, `3` shop.
+- PvP opens fighter select: click a fighter, switch `P1`/`P2`, then `FIGHT`.
 - `Enter` fight / next / retry.
 - `U` buy HP upgrade in shop, `1`/`2`/`3` skins.
 - `Backspace` back / abort fight.

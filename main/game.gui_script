@@ -125,6 +125,8 @@ function init(self)
 	local sc = economy.SKINS[self.progress.skin].color
 	self.player_color = vmath.vector4(sc[1], sc[2], sc[3], 1)
 	self.pvp_score = { p1 = 0, p2 = 0 }
+	self.sel = { p1 = "office", p2 = "babushka" }
+	self.select_side = "p1"
 	self.started = false
 	self.phase = "fight"
 	self.result = nil
@@ -193,7 +195,7 @@ function init(self)
 	n.debug = label(vmath.vector3(24, 26, 0), "", 0.62, C.muted, gui.PIVOT_SW)
 
 	make_button(self, "menu_campaign", 800, 500, 460, 70, i18n.t("campaign"), function(s) show_screen(s, "campaign") end)
-	make_button(self, "menu_pvp", 800, 400, 460, 70, i18n.t("menu_pvp"), function(s) start_pvp(s) end)
+	make_button(self, "menu_pvp", 800, 400, 460, 70, i18n.t("menu_pvp"), function(s) open_select(s) end)
 	make_button(self, "menu_shop", 800, 300, 460, 70, i18n.t("shop"), function(s) show_screen(s, "shop") end)
 
 	make_button(self, "camp_fight", 800, 380, 460, 70, i18n.t("fight_btn"), function(s) start_campaign_fight(s) end)
@@ -210,6 +212,18 @@ function init(self)
 	make_button(self, "shop_skin2", 1130, 420, 340, 64, i18n.t("skin_blue"), function(s) select_skin(s, "blue") end)
 	make_button(self, "shop_skin3", 1130, 330, 340, 64, i18n.t("skin_green"), function(s) select_skin(s, "green") end)
 	make_button(self, "shop_back", 1130, 210, 340, 64, i18n.t("back_btn"), function(s) show_screen(s, "menu") end)
+
+	local roster = { "office", "babushka", "nerd", "dacha", "courier", "security", "trainer", "uncle" }
+	for i, id in ipairs(roster) do
+		local col = (i - 1) % 4
+		local row = math.floor((i - 1) / 4)
+		make_button(self, "sel_" .. id, 410 + col * 260, 520 - row * 120, 230, 70,
+			fighters_db[id].name, function(s) choose_fighter(s, id) end)
+	end
+	make_button(self, "sel_p1", 560, 650, 220, 60, i18n.t("p1"), function(s) set_select_side(s, "p1") end)
+	make_button(self, "sel_p2", 1040, 650, 220, 60, i18n.t("p2"), function(s) set_select_side(s, "p2") end)
+	make_button(self, "sel_start", 800, 270, 360, 70, i18n.t("fight_btn"), function(s) start_selected(s) end)
+	make_button(self, "sel_back", 800, 170, 360, 70, i18n.t("back_btn"), function(s) show_screen(s, "menu") end)
 
 	n.touch_jump = box(vmath.vector3(170, 100, 0), vmath.vector3(280, 100, 0), C.btn, gui.PIVOT_CENTER)
 	n.touch_jump_label = label(vmath.vector3(170, 100, 0), i18n.t("jump_btn"), 1.2, C.btn_text)
@@ -252,11 +266,29 @@ function reset_round(self)
 		player_hp = progress.max_hp(self.progress)
 		if self.campaign then enemy_hp = self.campaign.hp end
 	end
-	local fighter_id = (self.mode == "campaign" and self.campaign and self.campaign.fighter) or "babushka"
+	local fighter_id
+	if self.mode == "pvp" then
+		fighter_id = self.pvp_p2_fighter or "babushka"
+	elseif self.mode == "campaign" and self.campaign then
+		fighter_id = self.campaign.fighter
+	else
+		fighter_id = "babushka"
+	end
 	local ef = fighters_db[fighter_id] or fighters_db.babushka
 	local enemy_color = vmath.vector4(ef.body[1], ef.body[2], ef.body[3], 1)
 	local enemy_head = vmath.vector4(ef.head[1], ef.head[2], ef.head[3], 1)
-	self.p1 = new_fighter(560, 1, self.player_color, C.p1_head, player_hp, 1)
+	local p1_color = self.player_color
+	local p1_head = C.p1_head
+	local p1_scale = 1
+	if self.mode == "pvp" and self.pvp_p1_fighter then
+		local pf = fighters_db[self.pvp_p1_fighter]
+		if pf then
+			p1_color = vmath.vector4(pf.body[1], pf.body[2], pf.body[3], 1)
+			p1_head = vmath.vector4(pf.head[1], pf.head[2], pf.head[3], 1)
+			p1_scale = pf.scale
+		end
+	end
+	self.p1 = new_fighter(560, 1, p1_color, p1_head, player_hp, p1_scale)
 	self.p2 = new_fighter(1040, -1, enemy_color, enemy_head, enemy_hp, ef.scale)
 	self.enemy_damage = (self.mode == "campaign" and self.campaign and self.campaign.damage) or 1
 	local arena_id = (self.mode == "campaign" and self.campaign and self.campaign.arena) or "park"
@@ -320,6 +352,11 @@ function set_buttons(self, screen)
 		campaign = { "camp_fight", "camp_shop", "camp_back" },
 		result = { "result_next", "result_menu" },
 		shop = { "shop_hp", "shop_skin1", "shop_skin2", "shop_skin3", "shop_back" },
+		select = {
+			"sel_office", "sel_babushka", "sel_nerd", "sel_dacha",
+			"sel_courier", "sel_security", "sel_trainer", "sel_uncle",
+			"sel_p1", "sel_p2", "sel_start", "sel_back",
+		},
 	}
 	local active = {}
 	for _, key in ipairs(map[screen] or {}) do active[key] = true end
@@ -377,6 +414,47 @@ function start_pvp(self)
 	reset_round(self)
 	show_screen(self, "fight")
 	poki.gameplay_start()
+end
+
+function start_pvp_with(self, p1id, p2id)
+	self.pvp_p1_fighter = p1id
+	self.pvp_p2_fighter = p2id
+	start_pvp(self)
+end
+
+function open_select(self)
+	self.select_side = "p1"
+	self.sel.p1 = self.sel.p1 or "office"
+	self.sel.p2 = self.sel.p2 or "babushka"
+	show_screen(self, "select")
+	refresh_select_buttons(self)
+end
+
+function set_select_side(self, side)
+	self.select_side = side
+	refresh_select_buttons(self)
+end
+
+function choose_fighter(self, id)
+	if fighters_db[id] then
+		self.sel[self.select_side] = id
+		refresh_select_buttons(self)
+	end
+end
+
+function refresh_select_buttons(self)
+	for id in pairs(fighters_db) do
+		local b = self.buttons["sel_" .. id]
+		if b then
+			gui.set_color(b.box, self.sel[self.select_side] == id and C.gold or C.btn)
+		end
+	end
+	if self.buttons.sel_p1 then gui.set_color(self.buttons.sel_p1.box, self.select_side == "p1" and C.gold or C.btn) end
+	if self.buttons.sel_p2 then gui.set_color(self.buttons.sel_p2.box, self.select_side == "p2" and C.gold or C.btn) end
+end
+
+function start_selected(self)
+	start_pvp_with(self, self.sel.p1, self.sel.p2)
 end
 
 function start_campaign_fight(self)
@@ -547,6 +625,16 @@ function update_screen_text(self)
 		gui.set_scale(n.status, vmath.vector3(0.85, 0.85, 1))
 		gui.set_color(n.status, C.text)
 		gui.set_text(n.hint, "")
+	elseif s == "select" then
+		gui.set_position(n.status, vmath.vector3(W * 0.5, 725, 0))
+		local p1 = fighters_db[self.sel.p1] or fighters_db.office
+		local p2 = fighters_db[self.sel.p2] or fighters_db.babushka
+		gui.set_text(n.status, i18n.t("select_fighter") .. "\n" ..
+			i18n.t("p1") .. ": " .. p1.name .. "   " .. i18n.t("p2") .. ": " .. p2.name .. "\n" ..
+			"1 / 2 - side")
+		gui.set_scale(n.status, vmath.vector3(0.7, 0.7, 1))
+		gui.set_color(n.status, C.text)
+		gui.set_text(n.hint, "1/2 - side   ENTER - FIGHT   BACKSPACE - MENU")
 	elseif s == "result" then
 		gui.set_position(n.status, vmath.vector3(W * 0.5, 680, 0))
 		local extra = i18n.t("next")
@@ -1051,6 +1139,11 @@ function on_input(self, action_id, action)
 			if action_id == hash("menu1") then select_skin(self, "default"); return true end
 			if action_id == hash("menu2") then select_skin(self, "blue"); return true end
 			if action_id == hash("menu3") then select_skin(self, "green"); return true end
+			if action_id == hash("back") then show_screen(self, "menu"); return true end
+		elseif s == "select" then
+			if action_id == hash("menu1") then set_select_side(self, "p1"); return true end
+			if action_id == hash("menu2") then set_select_side(self, "p2"); return true end
+			if action_id == hash("confirm") then start_selected(self); return true end
 			if action_id == hash("back") then show_screen(self, "menu"); return true end
 		elseif s == "result" then
 			if action_id == hash("confirm") then

@@ -40,6 +40,7 @@ return {
 	skin_default = "DEFAULT",
 	skin_blue = "BLUE 150",
 	skin_green = "GREEN 250",
+	select_fighter = "SELECT FIGHTER",
 	jump_btn = "JUMP",
 	attack_btn = "ATTACK",
 }
