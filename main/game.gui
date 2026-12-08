@@ -7,5 +7,9 @@ textures {
   name: "ui"
   texture: "/assets/atlas/ui.atlas"
 }
+textures {
+  name: "heads"
+  texture: "/assets/atlas/heads.atlas"
+}
 material: "/builtins/materials/gui.material"
 max_nodes: 1024

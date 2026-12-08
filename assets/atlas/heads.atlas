@@ -1,0 +1,24 @@
+images {
+  image: "/assets/gen/faces/face_office.png"
+}
+images {
+  image: "/assets/gen/faces/face_babushka.png"
+}
+images {
+  image: "/assets/gen/faces/face_nerd.png"
+}
+images {
+  image: "/assets/gen/faces/face_dacha.png"
+}
+images {
+  image: "/assets/gen/faces/face_courier.png"
+}
+images {
+  image: "/assets/gen/faces/face_security.png"
+}
+images {
+  image: "/assets/gen/faces/face_trainer.png"
+}
+images {
+  image: "/assets/gen/faces/face_uncle.png"
+}

@@ -42,6 +42,8 @@ local C = {
 	road = vmath.vector4(0.10, 0.10, 0.12, 1),
 	btn = vmath.vector4(0.18, 0.16, 0.24, 1),
 	btn_text = vmath.vector4(0.96, 0.93, 0.86, 1),
+	white = vmath.vector4(1, 1, 1, 1),
+	outline = vmath.vector4(0.06, 0.05, 0.08, 1),
 }
 
 local function clamp(v, lo, hi)
@@ -80,15 +82,17 @@ local function label(pos, text, scale, color, pivot)
 end
 
 local function make_button(self, key, x, y, w, h, text, cb)
+	local border = box(vmath.vector3(x, y, 0), vmath.vector3(w + 10, h + 10, 0), C.ground_line, gui.PIVOT_CENTER)
 	local box_node = box(vmath.vector3(x, y, 0), vmath.vector3(w, h, 0), C.btn, gui.PIVOT_CENTER)
 	local label_node = label(vmath.vector3(x, y, 0), text, 1.0, C.btn_text)
-	self.buttons[key] = { box = box_node, label = label_node, cb = cb, enabled = false, text = text }
+	self.buttons[key] = { box = box_node, border = border, label = label_node, cb = cb, enabled = false, text = text }
+	gui.set_enabled(border, false)
 	gui.set_enabled(box_node, false)
 	gui.set_enabled(label_node, false)
 	return self.buttons[key]
 end
 
-local function new_fighter(x, facing, color, head_color, max_hp, scale)
+local function new_fighter(x, facing, color, head_color, max_hp, scale, fighter_id)
 	local f = lean.new(T)
 	f.x = x
 	f.y = GROUND
@@ -100,6 +104,7 @@ local function new_fighter(x, facing, color, head_color, max_hp, scale)
 	f.max_hp = max_hp or T.fight.hp
 	f.hp = f.max_hp
 	f.scale = scale or 1
+	f.fighter_id = fighter_id or "office"
 	return f
 end
 
@@ -155,6 +160,7 @@ function init(self)
 	n.dumpster = box(vmath.vector3(1380, GROUND, 0), vmath.vector3(200, 130, 0), C.dumpster, gui.PIVOT_S)
 	n.dumpster_lid = box(vmath.vector3(1370, GROUND + 130, 0), vmath.vector3(220, 16, 0), C.ground_line, gui.PIVOT_SW)
 
+	n.p1_body_outline = tex(vmath.vector3(0, 0, 0), vmath.vector3(122, 162, 0), C.outline, gui.PIVOT_S, "circle")
 	n.p1_body = tex(vmath.vector3(0, 0, 0), vmath.vector3(112, 152, 0), C.p1, gui.PIVOT_S, "circle")
 	n.p1_head = tex(vmath.vector3(0, 0, 0), vmath.vector3(78, 78, 0), C.p1_head, gui.PIVOT_CENTER, "circle")
 	n.p1_weapon = box(vmath.vector3(0, 0, 0), vmath.vector3(70, 16, 0), C.muted, gui.PIVOT_CENTER)
@@ -172,6 +178,7 @@ function init(self)
 	gui.set_enabled(n.p1_charge, false)
 	n.p1_name = label(vmath.vector3(0, 0, 0), i18n.t("you"), 0.8, C.text)
 
+	n.p2_body_outline = tex(vmath.vector3(0, 0, 0), vmath.vector3(122, 162, 0), C.outline, gui.PIVOT_S, "circle")
 	n.p2_body = tex(vmath.vector3(0, 0, 0), vmath.vector3(112, 152, 0), C.p2, gui.PIVOT_S, "circle")
 	n.p2_head = tex(vmath.vector3(0, 0, 0), vmath.vector3(78, 78, 0), C.p2_head, gui.PIVOT_CENTER, "circle")
 	n.p2_weapon = box(vmath.vector3(0, 0, 0), vmath.vector3(70, 16, 0), C.muted, gui.PIVOT_CENTER)
@@ -198,6 +205,14 @@ function init(self)
 	n.status = label(vmath.vector3(W * 0.5, H * 0.62, 0), "", 2.0, C.gold)
 	n.hint = label(vmath.vector3(W * 0.5, 74, 0), "P1: W jump / S attack     P2: UP jump / DOWN attack     P: bot / PvP     R: rematch", 0.72, C.muted)
 	n.debug = label(vmath.vector3(24, 26, 0), "", 0.62, C.muted, gui.PIVOT_SW)
+
+	self.impacts = {}
+	for i = 1, 3 do
+		local node = label(vmath.vector3(0, 0, 0), "", 1.1, C.gold)
+		gui.set_enabled(node, false)
+		self.impacts[i] = { node = node, t = 0, x = 0, y = 0 }
+	end
+	self.impact_i = 1
 
 	make_button(self, "menu_campaign", 800, 500, 460, 70, i18n.t("campaign"), function(s) show_screen(s, "campaign") end)
 	make_button(self, "menu_pvp", 800, 400, 460, 70, i18n.t("menu_pvp"), function(s) open_select(s, "pvp") end)
@@ -298,8 +313,9 @@ function reset_round(self)
 			p1_scale = pf.scale
 		end
 	end
-	self.p1 = new_fighter(560, 1, p1_color, p1_head, player_hp, p1_scale)
-	self.p2 = new_fighter(1040, -1, enemy_color, enemy_head, enemy_hp, ef.scale)
+	local p1_id = (self.mode == "pvp" and self.pvp_p1_fighter) or self.progress.fighter or "office"
+	self.p1 = new_fighter(560, 1, p1_color, p1_head, player_hp, p1_scale, p1_id)
+	self.p2 = new_fighter(1040, -1, enemy_color, enemy_head, enemy_hp, ef.scale, fighter_id)
 	self.enemy_damage = (self.mode == "campaign" and self.campaign and self.campaign.damage) or 1
 	local arena_id = (self.mode == "campaign" and self.campaign and self.campaign.arena) or "park"
 	apply_arena(self, arena_id)
@@ -338,8 +354,10 @@ function set_fight_visible(self, on)
 	if not n then return end
 	local keys = {
 		"p1_body", "p1_head", "p1_arrow", "p1_hp_bg", "p1_hp",
+		"p1_body_outline",
 		"p1_lean_bg", "p1_lean_marker", "p1_charge_bg", "p1_charge", "p1_weapon", "p1_name",
 		"p2_body", "p2_head", "p2_arrow", "p2_hp_bg", "p2_hp",
+		"p2_body_outline",
 		"p2_lean_bg", "p2_lean_marker", "p2_charge_bg", "p2_charge", "p2_weapon", "p2_name", "arena_name",
 	}
 	for _, key in ipairs(keys) do
@@ -379,6 +397,7 @@ function set_buttons(self, screen)
 	for key, b in pairs(self.buttons) do
 		local on = active[key] == true
 		b.enabled = on
+		gui.set_enabled(b.border, on)
 		gui.set_enabled(b.box, on)
 		gui.set_enabled(b.label, on)
 	end
@@ -434,7 +453,13 @@ function show_screen(self, name)
 	set_fight_visible(self, fighting)
 	set_buttons(self, name)
 	set_touch_visible(self, name == "fight")
-	if not fighting then clear_drops(self) end
+	if not fighting then
+		clear_drops(self)
+		for _, im in ipairs(self.impacts or {}) do
+			im.t = 0
+			gui.set_enabled(im.node, false)
+		end
+	end
 	if name == "fight" then self.status_text = "" end
 end
 
@@ -480,11 +505,19 @@ function refresh_select_buttons(self)
 	for id in pairs(fighters_db) do
 		local b = self.buttons["sel_" .. id]
 		if b then
-			gui.set_color(b.box, self.sel[self.select_side] == id and C.gold or C.btn)
+			local on = self.sel[self.select_side] == id
+			gui.set_color(b.box, on and C.gold or C.btn)
+			gui.set_color(b.border, on and C.gold or C.ground_line)
 		end
 	end
-	if self.buttons.sel_p1 then gui.set_color(self.buttons.sel_p1.box, self.select_side == "p1" and C.gold or C.btn) end
-	if self.buttons.sel_p2 then gui.set_color(self.buttons.sel_p2.box, self.select_side == "p2" and C.gold or C.btn) end
+	if self.buttons.sel_p1 then
+		gui.set_color(self.buttons.sel_p1.box, self.select_side == "p1" and C.gold or C.btn)
+		gui.set_color(self.buttons.sel_p1.border, self.select_side == "p1" and C.gold or C.ground_line)
+	end
+	if self.buttons.sel_p2 then
+		gui.set_color(self.buttons.sel_p2.box, self.select_side == "p2" and C.gold or C.btn)
+		gui.set_color(self.buttons.sel_p2.border, self.select_side == "p2" and C.gold or C.ground_line)
+	end
 end
 
 function start_selected(self)
@@ -717,6 +750,7 @@ function update_screen_text(self)
 		local b = self.buttons.result_double
 		local on = (self.last_result == "win") and not self.reward_doubled and not self.campaign_done
 		b.enabled = on
+		gui.set_enabled(b.border, on)
 		gui.set_enabled(b.box, on)
 		gui.set_enabled(b.label, on)
 	end
@@ -839,6 +873,30 @@ local function release_charge(f)
 	end
 end
 
+local function spawn_impact(self, x, y)
+	local im = self.impacts[self.impact_i]
+	self.impact_i = (self.impact_i % #self.impacts) + 1
+	im.t = 0.35
+	im.x = x
+	im.y = y
+	gui.set_text(im.node, i18n.t("bam"))
+	gui.set_enabled(im.node, true)
+end
+
+local function update_impacts(self, dt)
+	for _, im in ipairs(self.impacts) do
+		if im.t > 0 then
+			im.t = math.max(0, im.t - dt)
+			local k = im.t / 0.35
+			gui.set_position(im.node, vmath.vector3(im.x, im.y + (1 - k) * 70, 0))
+			gui.set_color(im.node, vmath.vector4(1, 0.78, 0.28, math.min(1, k * 2)))
+			gui.set_enabled(im.node, true)
+		else
+			gui.set_enabled(im.node, false)
+		end
+	end
+end
+
 local function try_hit(attacker, defender, self)
 	local st = weapons.stats(attacker, T)
 	local dx = defender.x - attacker.x
@@ -861,6 +919,7 @@ local function try_hit(attacker, defender, self)
 	defender.x = defender.x + attacker.facing * 26
 	defender.vx = attacker.facing * kb
 	lean.on_hit(defender, attacker.facing, T)
+	spawn_impact(self, defender.x, defender.y + 240)
 	weapons.consume(attacker)
 	defender.flash = 0.08
 	self.hit_stop = 0.05
@@ -1000,17 +1059,22 @@ local function resolve_overlap(p1, p2)
 	p2.x = p2.x + s * push
 end
 
-local function render_fighter(f, body, head, arrow, hp_bg, hp, lean_bg, lean_marker, charge_bg, charge, name)
+local function render_fighter(f, body_outline, body, head, arrow, hp_bg, hp, lean_bg, lean_marker, charge_bg, charge, name)
 	local rad = math.rad(f.angle)
 	local sc = f.scale or 1
+	gui.set_size(body_outline, vmath.vector3(122 * sc, 162 * sc, 0))
+	gui.set_position(body_outline, vmath.vector3(f.x, f.y, 0))
+	gui.set_rotation(body_outline, vmath.vector3(0, 0, -f.angle))
 	gui.set_size(body, vmath.vector3(112 * sc, 152 * sc, 0))
-	gui.set_size(head, vmath.vector3(78 * sc, 78 * sc, 0))
+	gui.set_size(head, vmath.vector3(86 * sc, 86 * sc, 0))
 	gui.set_position(body, vmath.vector3(f.x, f.y, 0))
 	gui.set_rotation(body, vmath.vector3(0, 0, -f.angle))
 	local hx = f.x + math.sin(rad) * 156 * sc
 	local hy = f.y + math.cos(rad) * 156 * sc
 	gui.set_position(head, vmath.vector3(hx, hy, 0))
 	gui.set_rotation(head, vmath.vector3(0, 0, -f.angle * 0.65))
+	gui.set_texture(head, "heads")
+	gui.play_flipbook(head, "face_" .. (f.fighter_id or "office"))
 	gui.set_position(arrow, vmath.vector3(f.x, GROUND + 6, 0))
 	gui.set_rotation(arrow, vmath.vector3(0, 0, 0))
 	gui.set_color(arrow, C.HP_BG)
@@ -1019,10 +1083,11 @@ local function render_fighter(f, body, head, arrow, hp_bg, hp, lean_bg, lean_mar
 	local k = (f.squash or 0) / 0.12
 	local sx = 1 + 0.18 * k
 	local sy = 1 - 0.22 * k
+	gui.set_scale(body_outline, vmath.vector3(sx, sy, 1))
 	gui.set_scale(body, vmath.vector3(sx, sy, 1))
-	gui.set_scale(head, vmath.vector3(sx, sy, 1))
+	gui.set_scale(head, vmath.vector3(sx * (f.facing or 1), sy, 1))
 	gui.set_color(body, (f.flash or 0) > 0 and C.text or (f.charging and C.gold or f.color))
-	gui.set_color(head, (f.flash or 0) > 0 and C.text or (f.charging and C.gold or f.head_color))
+	gui.set_color(head, C.white)
 
 	local bar_x = f.x - 75
 	local bar_y = f.y + 224
@@ -1054,8 +1119,8 @@ local function render(self)
 	local n = self.nodes
 	local fighting = (self.screen == "fight" or self.screen == "result")
 	if fighting then
-		render_fighter(self.p1, n.p1_body, n.p1_head, n.p1_arrow, n.p1_hp_bg, n.p1_hp, n.p1_lean_bg, n.p1_lean_marker, n.p1_charge_bg, n.p1_charge, n.p1_name)
-		render_fighter(self.p2, n.p2_body, n.p2_head, n.p2_arrow, n.p2_hp_bg, n.p2_hp, n.p2_lean_bg, n.p2_lean_marker, n.p2_charge_bg, n.p2_charge, n.p2_name)
+		render_fighter(self.p1, n.p1_body_outline, n.p1_body, n.p1_head, n.p1_arrow, n.p1_hp_bg, n.p1_hp, n.p1_lean_bg, n.p1_lean_marker, n.p1_charge_bg, n.p1_charge, n.p1_name)
+		render_fighter(self.p2, n.p2_body_outline, n.p2_body, n.p2_head, n.p2_arrow, n.p2_hp_bg, n.p2_hp, n.p2_lean_bg, n.p2_lean_marker, n.p2_charge_bg, n.p2_charge, n.p2_name)
 		render_weapon(self.p1, n.p1_weapon)
 		render_weapon(self.p2, n.p2_weapon)
 	end
@@ -1166,6 +1231,7 @@ function update(self, dt)
 		end
 	end
 
+	update_impacts(self, dt)
 	render(self)
 end
 

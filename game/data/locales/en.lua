@@ -42,6 +42,7 @@ return {
 	skin_green = "GREEN 250",
 	select_fighter = "SELECT FIGHTER",
 	ad_double = "AD: DOUBLE COINS",
+	bam = "BAM!",
 	jump_btn = "JUMP",
 	attack_btn = "ATTACK",
 }

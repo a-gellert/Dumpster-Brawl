@@ -42,6 +42,7 @@ return {
 	skin_green = "ЗЕЛЁНЫЙ 250",
 	select_fighter = "ВЫБОР БОЙЦА",
 	ad_double = "РЕКЛАМА: x2 МОНЕТЫ",
+	bam = "БАМ!",
 	jump_btn = "ПРЫЖОК",
 	attack_btn = "АТАКА",
 }
