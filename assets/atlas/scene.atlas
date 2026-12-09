@@ -44,6 +44,21 @@ images {
   image: "/assets/gen/scene/window.png"
 }
 images {
+  image: "/assets/gen/scene/burst.png"
+}
+images {
+  image: "/assets/gen/scene/ring.png"
+}
+images {
+  image: "/assets/gen/scene/puff.png"
+}
+images {
+  image: "/assets/gen/scene/spark.png"
+}
+images {
+  image: "/assets/gen/scene/drop.png"
+}
+images {
   image: "/assets/gen/scene/btn.png"
 }
 images {

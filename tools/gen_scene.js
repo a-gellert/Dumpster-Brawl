@@ -323,6 +323,58 @@ add("cone");
 	add("window");
 }
 
+// ---------------------------------------------------------------- hit FX
+// Comic impact burst: irregular spiky star with a dark rim and a bright core.
+{
+	const c = new Canvas(160, 160);
+	const r = rng(13);
+	const pts = [];
+	const n = 11;
+	for (let i = 0; i < n * 2; i++) {
+		const a = -Math.PI / 2 + (i * Math.PI) / n;
+		const rad = i % 2 === 0 ? 62 + r() * 14 : 30 + r() * 8;
+		pts.push([80 + Math.cos(a) * rad, 80 + Math.sin(a) * rad]);
+	}
+	const star = SDF.poly(pts);
+	c.draw((x, y) => star(x, y) - 3, [70, 70, 70]);
+	c.draw(star, [214, 214, 214]);
+	const inner = SDF.poly(pts.map(([x, y]) => [80 + (x - 80) * 0.55, 80 + (y - 80) * 0.55]));
+	c.draw(inner, [255, 255, 255]);
+	saveCanvas("burst", c);
+	add("burst");
+}
+// Shock ring.
+save("ring", image(128, 128, (x, y) => {
+	const d = Math.abs(Math.hypot(x - 64, y - 64) - 54);
+	return [255, 255, 255, clamp01(1 - d / 7) * (1 - smooth(0, 7, d) * 0.4)];
+}));
+add("ring");
+// Dust puff: three soft lumps.
+save("puff", image(64, 64, (x, y) => {
+	const lumps = [[26, 38, 18], [40, 34, 16], [33, 26, 14]];
+	let a = 0;
+	for (const [cx, cy, rad] of lumps) a = Math.max(a, 1 - smooth(rad * 0.55, rad, Math.hypot(x - cx, y - cy)));
+	return [255, 255, 255, a * 0.9];
+}));
+add("puff");
+// Spark streak, long axis along x.
+{
+	const c = new Canvas(64, 16);
+	c.draw(SDF.poly([[2, 8], [40, 3], [62, 8], [40, 13]]), [255, 255, 255]);
+	saveCanvas("spark", c);
+	add("spark");
+}
+// Sweat drop, tip up.
+{
+	const c = new Canvas(32, 44);
+	const drop = SDF.union(SDF.circle(16, 28, 12), SDF.poly([[16, 2], [26, 24], [6, 24]]));
+	c.draw((x, y) => drop(x, y) - 1.6, [60, 90, 120]);
+	c.draw(drop, [255, 255, 255]);
+	c.draw(SDF.circle(12, 28, 4), [255, 255, 255], 0.9);
+	saveCanvas("drop", c);
+	add("drop");
+}
+
 // ---------------------------------------------------------------- UI
 // 9-slice button 64x64: rounded, lighter top, darker bevel at the bottom.
 {

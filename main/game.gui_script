@@ -15,6 +15,7 @@ local i18n = require("game.platform.i18n")
 local poki = require("game.platform.poki")
 local audio = require("game.platform.audio")
 local scene = require("game.view.scene")
+local fx = require("game.view.fx")
 
 local W = T.arena.width
 local H = T.arena.height
@@ -48,6 +49,8 @@ local C = {
 	outline = vmath.vector4(0.06, 0.05, 0.08, 1),
 	btn_shadow = vmath.vector4(0.0, 0.0, 0.02, 0.45),
 	gold_edge = vmath.vector4(0.80, 0.52, 0.14, 1),
+	flash_outfit = vmath.vector4(1, 1, 1, 0.25),
+	tired_outfit = vmath.vector4(0.72, 0.72, 0.78, 1),
 	panel = vmath.vector4(0.04, 0.03, 0.07, 0.55),
 	text_outline = vmath.vector4(0.05, 0.04, 0.08, 0.9),
 	text_shadow = vmath.vector4(0.0, 0.0, 0.0, 0.45),
@@ -63,11 +66,19 @@ local function c4(t)
 	return vmath.vector4(t[1], t[2], t[3], 1)
 end
 
+-- While set, new nodes join the world root (it moves for the screen shake; HUD stays put).
+local ADOPT = nil
+
+local function adopt(n)
+	if ADOPT then gui.set_parent(n, ADOPT) end
+	return n
+end
+
 local function box(pos, size, color, pivot)
 	local n = gui.new_box_node(pos, size)
 	gui.set_color(n, color)
 	if pivot then gui.set_pivot(n, pivot) end
-	return n
+	return adopt(n)
 end
 
 local function tex(pos, size, color, pivot, image)
@@ -76,7 +87,7 @@ local function tex(pos, size, color, pivot, image)
 	gui.play_flipbook(n, image or "circle")
 	gui.set_color(n, color)
 	if pivot then gui.set_pivot(n, pivot) end
-	return n
+	return adopt(n)
 end
 
 local function sprite(pos, size, atlas, frame, pivot)
@@ -84,10 +95,10 @@ local function sprite(pos, size, atlas, frame, pivot)
 	gui.set_texture(n, atlas)
 	gui.play_flipbook(n, frame)
 	if pivot then gui.set_pivot(n, pivot) end
-	return n
+	return adopt(n)
 end
 
-local function label(pos, text, scale, color, pivot)	local n = gui.new_text_node(pos, text)
+local function label(pos, text, scale, color, pivot)	local n = adopt(gui.new_text_node(pos, text))
 	gui.set_font(n, "main")
 	gui.set_pivot(n, pivot or gui.PIVOT_CENTER)
 	gui.set_color(n, color or C.text)
@@ -176,6 +187,7 @@ local function spawn_debris(self, x, y, color, count, power)
 		local w = 8 + math.random() * 22
 		local h = 3 + math.random() * 8
 		local node = box(vmath.vector3(x, y, 0), vmath.vector3(w, h, 0), color, gui.PIVOT_CENTER)
+		gui.set_parent(node, self.nodes.world)
 		table.insert(self.debris, {
 			node = node,
 			x = x + (math.random() - 0.5) * 50,
@@ -258,6 +270,8 @@ local function break_prop(self, p)
 		spawn_debris(self, p.x + p.w * 0.5, p.y, p.color, 16, 320)
 	end
 	spawn_impact(self, p.x + p.w * 0.5, p.y + 70)
+	fx.hit(self.fx, p.x + (p.id == "tree" and 0 or p.w * 0.5), p.y, 1, 0.9, nil)
+	fx.dust(self.fx, p.x + (p.id == "tree" and 0 or p.w * 0.5), GROUND, 6, 1.2, self.dust_color)
 	audio.play("hit", { gain = 0.7, pitch = 0.65 })
 	self.hit_stop = math.max(self.hit_stop or 0, 0.03)
 end
@@ -406,7 +420,10 @@ function init(self)
 
 	local n = self.nodes
 	n.bg = box(vmath.vector3(0, 0, 0), vmath.vector3(W, H, 0), C.bg, gui.PIVOT_SW)
-	self.scene = scene.create_back({ width = W, height = H, ground = GROUND })
+	-- world root: everything in the arena hangs under it, the shake moves it
+	n.world = gui.new_box_node(vmath.vector3(0, 0, 0), vmath.vector3(0, 0, 0))
+	ADOPT = n.world
+	self.scene = scene.create_back({ width = W, height = H, ground = GROUND, parent = n.world })
 
 	n.clouds = {
 		{ node = sprite(vmath.vector3(260, 720, 0), vmath.vector3(220, 80, 0), "props", "cloud", gui.PIVOT_CENTER), x = 260, y = 720, w = 220, h = 80, speed = 14, phase = 0 },
@@ -452,6 +469,7 @@ function init(self)
 	n.p1_body_outline = tex(vmath.vector3(0, 0, 0), vmath.vector3(122, 162, 0), C.outline, gui.PIVOT_S, "circle")
 	n.p1_arm_back = tex(vmath.vector3(0, 0, 0), vmath.vector3(18, 70, 0), C.p1, gui.PIVOT_N, "circle")
 	n.p1_body = sprite(vmath.vector3(0, 0, 0), vmath.vector3(112, 152, 0), "body", "body", gui.PIVOT_S)
+	n.p1_outfit = sprite(vmath.vector3(0, 0, 0), vmath.vector3(112, 152, 0), "body", "outfit_office", gui.PIVOT_S)
 	n.p1_head = tex(vmath.vector3(0, 0, 0), vmath.vector3(78, 78, 0), C.p1_head, gui.PIVOT_CENTER, "circle")
 	n.p1_arm_front = tex(vmath.vector3(0, 0, 0), vmath.vector3(22, 74, 0), C.p1, gui.PIVOT_N, "circle")
 	n.p1_forearm = tex(vmath.vector3(0, 0, 0), vmath.vector3(17, 70, 0), C.p1, gui.PIVOT_N, "circle")
@@ -470,6 +488,7 @@ function init(self)
 	n.p2_body_outline = tex(vmath.vector3(0, 0, 0), vmath.vector3(122, 162, 0), C.outline, gui.PIVOT_S, "circle")
 	n.p2_arm_back = tex(vmath.vector3(0, 0, 0), vmath.vector3(18, 70, 0), C.p2, gui.PIVOT_N, "circle")
 	n.p2_body = sprite(vmath.vector3(0, 0, 0), vmath.vector3(112, 152, 0), "body", "body", gui.PIVOT_S)
+	n.p2_outfit = sprite(vmath.vector3(0, 0, 0), vmath.vector3(112, 152, 0), "body", "outfit_office", gui.PIVOT_S)
 	n.p2_head = tex(vmath.vector3(0, 0, 0), vmath.vector3(78, 78, 0), C.p2_head, gui.PIVOT_CENTER, "circle")
 	n.p2_arm_front = tex(vmath.vector3(0, 0, 0), vmath.vector3(22, 74, 0), C.p2, gui.PIVOT_N, "circle")
 	n.p2_forearm = tex(vmath.vector3(0, 0, 0), vmath.vector3(17, 70, 0), C.p2, gui.PIVOT_N, "circle")
@@ -484,6 +503,9 @@ function init(self)
 	gui.set_enabled(n.p2_stamina_bg, false)
 	gui.set_enabled(n.p2_stamina, false)
 	n.p2_name = label(vmath.vector3(0, 0, 0), i18n.t("bot"), 0.8, C.text)
+	self.fx = fx.create({ parent = n.world, width = W, height = H, ground = GROUND })
+	self.dust_color = vmath.vector4(0.8, 0.75, 0.7, 0.55)
+	ADOPT = nil
 	scene.create_overlay(self.scene)
 	n.pause_dim = box(vmath.vector3(0, 0, 0), vmath.vector3(W, H, 0), vmath.vector4(0.02, 0.02, 0.03, 0.62), gui.PIVOT_SW)
 	gui.set_enabled(n.pause_dim, false)
@@ -505,6 +527,7 @@ function init(self)
 	self.impacts = {}
 	for i = 1, 3 do
 		local node = label(vmath.vector3(0, 0, 0), "", 1.1, C.gold)
+		gui.set_parent(node, n.world)
 		gui.set_enabled(node, false)
 		self.impacts[i] = { node = node, t = 0, x = 0, y = 0 }
 	end
@@ -649,6 +672,7 @@ function reset_round(self)
 	self.enemy_damage = (self.mode == "campaign" and self.campaign and self.campaign.damage) or 1
 	local arena_id = self.force_arena or (self.mode == "campaign" and self.campaign and self.campaign.arena) or "park"
 	apply_arena(self, arena_id)
+	fx.clear(self.fx)
 	self.timer = T.fight.timer
 	self.phase = "fight"
 	self.result = nil
@@ -687,11 +711,11 @@ function set_fight_visible(self, on)
 		"p1_body", "p1_head", "p1_shadow", "p1_hp_bg", "p1_hp",
 		"p1_stamina_bg", "p1_stamina",
 		"p1_body_outline", "p1_arm_back", "p1_arm_front", "p1_forearm", "p1_elbow", "p1_hand",
-		"p1_weapon", "p1_name",
+		"p1_weapon", "p1_name", "p1_outfit",
 		"p2_body", "p2_head", "p2_shadow", "p2_hp_bg", "p2_hp",
 		"p2_stamina_bg", "p2_stamina",
 		"p2_body_outline", "p2_arm_back", "p2_arm_front", "p2_forearm", "p2_elbow", "p2_hand",
-		"p2_weapon", "p2_name", "arena_name",
+		"p2_weapon", "p2_name", "p2_outfit", "arena_name",
 	}
 	for _, key in ipairs(keys) do
 		if n[key] then gui.set_enabled(n[key], on) end
@@ -819,6 +843,7 @@ function show_screen(self, name)
 	set_buttons(self, name)
 	set_touch_visible(self, name == "fight")
 	if not fighting then
+		fx.clear(self.fx)
 		clear_drops(self)
 		for _, im in ipairs(self.impacts or {}) do
 			im.t = 0
@@ -999,6 +1024,8 @@ function apply_arena(self, id)
 	self.outdoor = (id == "park" or id == "yard" or id == "beach" or id == "busstop")
 	gui.set_color(n.bg, c4(a.scene.sky_top))
 	scene.apply(self.scene, id, a)
+	local fl = a.scene.floor
+	self.dust_color = vmath.vector4(0.35 + fl[1] * 0.6, 0.35 + fl[2] * 0.6, 0.35 + fl[3] * 0.6, 0.5)
 
 	local cloud_color = scene.cloud_color(a)
 	for _, c in ipairs(n.clouds) do
@@ -1306,6 +1333,7 @@ local function spawn_drop(self)
 	end
 	self.drop_side = -self.drop_side
 	local node = sprite(vmath.vector3(x, GROUND + 140, 0), vmath.vector3(52, 26, 0), "weapons", "w_" .. id, gui.PIVOT_CENTER)
+	gui.set_parent(node, self.nodes.world)
 	table.insert(self.drops, { x = x, weapon = id, t = 1.5, landed = false, node = node })
 end
 
@@ -1356,6 +1384,7 @@ end
 
 local function render_weapon(f, node)
 	local w = f.weapon and weapons.get(f.weapon) or nil
+	f.tip_x, f.tip_y = f.hand_x, f.hand_y
 	if not w then
 		gui.set_enabled(node, false)
 		return
@@ -1373,6 +1402,9 @@ local function render_weapon(f, node)
 	local theta = -(55 - arm)
 	if f.facing < 0 then theta = 180 - theta end
 	gui.set_rotation(node, vmath.vector3(0, 0, theta))
+	-- the trail follows the far end of the weapon
+	local tr = math.rad(theta)
+	f.tip_x, f.tip_y = hx + math.cos(tr) * wlen * 0.85, hy + math.sin(tr) * wlen * 0.85
 end
 
 local function start_spin(f)
@@ -1427,8 +1459,21 @@ local function try_hit(attacker, defender, self)
 	spawn_impact(self, defender.x, defender.y + 240)
 	weapons.consume(attacker)
 	defender.flash = 0.08
-	self.hit_stop = 0.05
+	defender.squash = 0.1
 	self.hit_flash = 0.12
+
+	-- effects at the contact point: the defender's near side, at the height of the swing
+	local dsc = defender.scale or 1
+	local cx = defender.x - attacker.facing * 46 * dsc
+	local cy = clamp(attacker.tip_y or (defender.y + 110 * dsc), defender.y + 50 * dsc, defender.y + 200 * dsc)
+	local power = clamp(dmg / 9, 0.5, 1.7)
+	if defender.hp <= 0 then
+		fx.ko(self.fx, cx, cy, attacker.facing)
+		self.hit_stop = 0.3
+	else
+		fx.hit(self.fx, cx, cy, attacker.facing, power, dmg)
+		self.hit_stop = power >= 1.2 and 0.085 or 0.055
+	end
 	self.p2.bot_timer = 0
 	audio.play("hit", { gain = 0.8, ladder = true })
 end
@@ -1448,22 +1493,44 @@ local function step_fighter(f, other, self, dt)
 	lean.step(f, dt, T)
 	f.facing = (other.x >= f.x) and 1 or -1
 
+	-- take-off happened since the last step (player input or the bot)
+	if f.prev_grounded and not f.grounded then
+		fx.dust(self.fx, f.x, GROUND, 3, 0.7, self.dust_color)
+	end
+
 	if not f.grounded then
 		f.vy = f.vy - T.jump.gravity * dt
 		f.x = f.x + f.vx * dt
 		f.y = f.y + f.vy * dt
 		if f.y <= GROUND then
+			local impact = math.abs(f.vy)
 			f.y = GROUND
 			lean.on_land(f, T)
 			f.grounded = true
+			fx.dust(self.fx, f.x, GROUND, 5, clamp(0.7 + impact / 1400, 0.7, 1.3), self.dust_color)
 		end
 	else
 		f.x = f.x + f.vx * dt
 		f.vx = f.vx * math.exp(-7 * dt)
 		if math.abs(f.vx) < 4 then f.vx = 0 end
+		-- skid dust while knocked back along the ground
+		f.dust_t = (f.dust_t or 0) - dt
+		if math.abs(f.vx) > 170 and f.dust_t <= 0 then
+			f.dust_t = 0.05
+			fx.dust(self.fx, f.x - (f.vx > 0 and 30 or -30), GROUND, 1, 0.8, self.dust_color)
+		end
 	end
+	f.prev_grounded = f.grounded
 
 	if f.x < 90 or f.x > W - 90 then
+		if not f.falling then
+			if f.x < 90 then
+				fx.splash(self.fx, 50, GROUND, vmath.vector4(0.6, 0.8, 1.0, 1))
+			else
+				fx.dust(self.fx, f.x, GROUND, 6, 1.2, self.dust_color)
+				fx.shake(self.fx, 0.35)
+			end
+		end
 		f.hp = 0
 		f.falling = true
 	end
@@ -1528,7 +1595,7 @@ local function resolve_overlap(p1, p2)
 	p2.x = p2.x + s * push
 end
 
-local function render_fighter(f, body_outline, arm_back, body, head, arm_front, forearm, elbow_joint, hand, arrow, hp_bg, hp, stamina_bg, stamina, name)
+local function render_fighter(f, body_outline, arm_back, body, head, arm_front, forearm, elbow_joint, hand, arrow, hp_bg, hp, stamina_bg, stamina, name, outfit)
 	local rad = math.rad(f.angle)
 	local sc = f.scale or 1
 	gui.set_size(body_outline, vmath.vector3(122 * sc, 162 * sc, 0))
@@ -1538,8 +1605,17 @@ local function render_fighter(f, body_outline, arm_back, body, head, arm_front, 
 	gui.set_size(head, vmath.vector3(82 * sc, 82 * sc, 0))
 	gui.set_position(body, vmath.vector3(f.x, f.y, 0))
 	gui.set_rotation(body, vmath.vector3(0, 0, -f.angle))
+	gui.set_size(outfit, vmath.vector3(112 * sc, 152 * sc, 0))
+	gui.set_position(outfit, vmath.vector3(f.x, f.y, 0))
+	gui.set_rotation(outfit, vmath.vector3(0, 0, -f.angle))
+	local outfit_id = "outfit_" .. (f.fighter_id or "office")
+	if f.outfit_frame ~= outfit_id then
+		f.outfit_frame = outfit_id
+		gui.play_flipbook(outfit, outfit_id)
+	end
 	local hx = f.x + math.sin(rad) * 156 * sc
 	local hy = f.y + math.cos(rad) * 160 * sc
+	f.head_x, f.head_y = hx, hy
 	gui.set_position(head, vmath.vector3(hx, hy, 0))
 	gui.set_rotation(head, vmath.vector3(0, 0, -f.angle * 0.65 + (f.head_lag or 0) * 0.3))
 	gui.set_texture(head, "heads")
@@ -1580,12 +1656,18 @@ local function render_fighter(f, body_outline, arm_back, body, head, arm_front, 
 	gui.set_color(arrow, vmath.vector4(0, 0, 0, 0.62 * lift))
 
 	local k = (f.squash or 0) / 0.12
-	local sx = 1 + 0.18 * k
-	local sy = 1 - 0.22 * k
+	-- idle breathing on top of squash and stretch
+	local breath = math.sin((f.phase or 0) * 0.9) * 0.018
+	local sx = (1 + 0.18 * k) * (1 - breath * 0.5)
+	local sy = (1 - 0.22 * k) * (1 + breath)
 	gui.set_scale(body_outline, vmath.vector3(sx, sy, 1))
 	gui.set_scale(body, vmath.vector3(sx, sy, 1))
+	gui.set_scale(outfit, vmath.vector3(sx * (f.facing or 1), sy, 1))
 	gui.set_scale(head, vmath.vector3(sx * (f.facing or 1), sy, 1))
-	gui.set_color(body, (f.flash or 0) > 0 and C.text or ((f.exhausted or 0) > 0 and C.muted or f.color))
+	local flashing = (f.flash or 0) > 0
+	local tired = (f.exhausted or 0) > 0
+	gui.set_color(body, flashing and C.text or (tired and C.muted or f.color))
+	gui.set_color(outfit, flashing and C.flash_outfit or (tired and C.tired_outfit or C.white))
 	gui.set_color(head, C.white)
 
 	local bar_x = f.x - 75
@@ -1609,10 +1691,12 @@ local function render(self)
 	local n = self.nodes
 	local fighting = (self.screen == "fight" or self.screen == "result")
 	if fighting then
-		render_fighter(self.p1, n.p1_body_outline, n.p1_arm_back, n.p1_body, n.p1_head, n.p1_arm_front, n.p1_forearm, n.p1_elbow, n.p1_hand, n.p1_shadow, n.p1_hp_bg, n.p1_hp, n.p1_stamina_bg, n.p1_stamina, n.p1_name)
-		render_fighter(self.p2, n.p2_body_outline, n.p2_arm_back, n.p2_body, n.p2_head, n.p2_arm_front, n.p2_forearm, n.p2_elbow, n.p2_hand, n.p2_shadow, n.p2_hp_bg, n.p2_hp, n.p2_stamina_bg, n.p2_stamina, n.p2_name)
+		render_fighter(self.p1, n.p1_body_outline, n.p1_arm_back, n.p1_body, n.p1_head, n.p1_arm_front, n.p1_forearm, n.p1_elbow, n.p1_hand, n.p1_shadow, n.p1_hp_bg, n.p1_hp, n.p1_stamina_bg, n.p1_stamina, n.p1_name, n.p1_outfit)
+		render_fighter(self.p2, n.p2_body_outline, n.p2_arm_back, n.p2_body, n.p2_head, n.p2_arm_front, n.p2_forearm, n.p2_elbow, n.p2_hand, n.p2_shadow, n.p2_hp_bg, n.p2_hp, n.p2_stamina_bg, n.p2_stamina, n.p2_name, n.p2_outfit)
 		render_weapon(self.p1, n.p1_weapon)
 		render_weapon(self.p2, n.p2_weapon)
+		fx.fighter(self.fx, 1, self.p1)
+		fx.fighter(self.fx, 2, self.p2)
 	end
 
 	gui.set_text(n.timer, string.format("%d", math.max(0, math.ceil(self.timer))))
@@ -1672,6 +1756,7 @@ local function check_result(self)
 end
 
 function update(self, dt)
+	local real_dt = dt
 	if self.hit_stop and self.hit_stop > 0 then
 		self.hit_stop = math.max(0, self.hit_stop - dt)
 		dt = dt * 0.15
@@ -1717,6 +1802,9 @@ function update(self, dt)
 	update_impacts(self, dt)
 	update_background(self, dt)
 	update_debris(self, dt)
+	local frozen = self.paused
+	local shake = fx.update(self.fx, frozen and 0 or dt, frozen and 0 or real_dt)
+	gui.set_position(self.nodes.world, shake)
 	gui.set_enabled(self.nodes.tutorial,
 		self.screen == "fight" and not self.paused and (self.tutorial_t or 0) > 0)
 	render(self)

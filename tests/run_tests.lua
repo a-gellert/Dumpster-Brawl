@@ -9,6 +9,7 @@ local suites = {
 	"tests.test_locales",
 	"tests.test_analytics",
 	"tests.test_scenery",
+	"tests.test_fx",
 }
 
 for _, name in ipairs(suites) do

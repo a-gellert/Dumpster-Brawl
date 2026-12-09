@@ -46,6 +46,12 @@ node tools/check_glyphs.js --font assets/fonts/game_font.font --locales game/dat
   stars, street lamps with light cones, sunset sea, tiled kitchen and office walls with a
   window; textured ground, grass, plank floors; soft contact shadows under fighters.
 - Rounded bevelled buttons with drop shadows, a panel behind menu buttons, outlined text.
+- Each fighter wears an outfit layer (tie, apron, pocket pens, tank top, courier bag, badge,
+  tracksuit stripes, gold chain) that leans, squashes and mirrors with the body; idle breathing.
+- Hit FX (`game/view/fx.lua`): comic burst, shock ring, directional sparks, damage numbers,
+  defender squash, trauma screen shake (world only, HUD steady, off with reduced motion),
+  KO slow-mo with flash; spin trails, stun stars, sweat when exhausted, dust on jump, landing
+  and skids, splash on a pond ring-out.
 - Coins, 5 HP upgrades, 3 skins, save/load progress.
 
 ## Sprite generation

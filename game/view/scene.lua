@@ -26,9 +26,12 @@ local function scale(t, k, alpha)
 	return vmath.vector4(t[1] * k, t[2] * k, t[3] * k, alpha or 1)
 end
 
+local PARENT = nil -- world root (screen shake moves it); nil for overlays
+
 local function box(x, y, w, h, pivot)
 	local n = gui.new_box_node(vmath.vector3(x, y, 0), vmath.vector3(w, h, 0))
 	gui.set_pivot(n, pivot or gui.PIVOT_SW)
+	if PARENT then gui.set_parent(n, PARENT) end
 	return n
 end
 
@@ -55,6 +58,7 @@ end
 -- Sky layers: drawn before the clouds.
 function M.create_back(opts)
 	W, H, GROUND = opts.width, opts.height, opts.ground
+	PARENT = opts.parent
 	local S = { t = 0 }
 	S.sky_glow = tex(0, GROUND, W, H - GROUND - 60, "grad")
 	S.stars = {}
@@ -155,6 +159,7 @@ end
 
 -- Screen-space overlay above the fighters, below the HUD.
 function M.create_overlay(S)
+	PARENT = nil
 	S.vignette = tex(0, 0, W, H, "vignette")
 	return S
 end

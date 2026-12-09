@@ -1,5 +1,29 @@
 images {
   image: "/assets/gen/sprites/body.png"
 }
+images {
+  image: "/assets/gen/sprites/outfit_office.png"
+}
+images {
+  image: "/assets/gen/sprites/outfit_babushka.png"
+}
+images {
+  image: "/assets/gen/sprites/outfit_nerd.png"
+}
+images {
+  image: "/assets/gen/sprites/outfit_dacha.png"
+}
+images {
+  image: "/assets/gen/sprites/outfit_courier.png"
+}
+images {
+  image: "/assets/gen/sprites/outfit_security.png"
+}
+images {
+  image: "/assets/gen/sprites/outfit_trainer.png"
+}
+images {
+  image: "/assets/gen/sprites/outfit_uncle.png"
+}
 margin: 2
 extrude_borders: 2
