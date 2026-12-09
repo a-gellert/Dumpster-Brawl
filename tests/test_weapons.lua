@@ -34,4 +34,20 @@ for i = 1, 40 do
 	if not weapons.get(id) then error("random weapon is unknown: " .. tostring(id)) end
 end
 
+-- every weapon names a hit sound material, and the generated sound component exists
+local function exists(p)
+	local h = io.open(p, "rb")
+	if h then h:close() return true end
+	return false
+end
+for _, id in ipairs(weapons.ids) do
+	local sfx = weapons.get(id).sfx
+	if not sfx then error(id .. ": no sfx material") end
+	if not exists("assets/sfx/hit_" .. sfx .. ".sound") then error(id .. ": missing assets/sfx/hit_" .. sfx .. ".sound") end
+end
+for _, name in ipairs({ "punch1", "punch2", "punch3", "heavy", "ko", "whoosh", "jump", "land", "knock", "break",
+	"splash", "pickup", "weapon_break", "tired", "stun", "click", "coin", "bell", "win", "lose" }) do
+	if not exists("assets/sfx/" .. name .. ".sound") then error("missing sound " .. name) end
+end
+
 print("test_weapons: OK")

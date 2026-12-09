@@ -125,6 +125,8 @@ local function skin(n, frame)
 	return n
 end
 
+local PUNCHES = { "punch1", "punch2", "punch3" }
+
 local BAR_W = 150
 -- Bar nodes per fighter, in draw order (prefix "p1_" / "p2_").
 local BAR_KEYS = { "hp_rim", "hp_bg", "hp_ghost", "hp", "hp_gloss", "tick1", "tick2", "tick3", "stamina_bg", "stamina" }
@@ -306,7 +308,7 @@ local function break_prop(self, p)
 	spawn_impact(self, p.x + p.w * 0.5, p.y + 70)
 	fx.hit(self.fx, p.x + (p.id == "tree" and 0 or p.w * 0.5), p.y, 1, 0.9, nil)
 	fx.dust(self.fx, p.x + (p.id == "tree" and 0 or p.w * 0.5), GROUND, 6, 1.2, self.dust_color)
-	audio.play("hit", { gain = 0.7, pitch = 0.65 })
+	audio.play("break", { gain = 0.9 })
 	self.hit_stop = math.max(self.hit_stop or 0, 0.03)
 end
 
@@ -328,7 +330,7 @@ local function try_prop_hit(f, self)
 		break_prop(self, best)
 	else
 		spawn_debris(self, best.x + best.w * 0.5, best.y, best.color, 3, 120)
-		audio.play("hit", { gain = 0.3, pitch = 0.9 })
+		audio.play(best.id == "big" and "hit_metal" or "knock", { gain = best.id == "big" and 0.35 or 0.6 })
 	end
 end
 
@@ -579,6 +581,7 @@ function init(self)
 	make_button(self, "shop_hp", 1130, 600, 340, 64, i18n.t("hp_up"), function(s)
 		if economy.buy_hp(s.progress) then
 			progress.save(s.progress)
+			audio.play("coin")
 			analytics.shop("buy", "hp")
 		end
 	end)
@@ -880,6 +883,7 @@ function double_reward(self)
 			progress.save(self.progress)
 			self.reward_doubled = true
 			self.status_text = i18n.t("you_win") .. "  +" .. (self.result_reward * 2)
+			audio.play("coin")
 			analytics.ad("complete", "double")
 		else
 			analytics.ad("decline", "double")
@@ -888,6 +892,10 @@ function double_reward(self)
 end
 
 function show_screen(self, name)
+	-- ring the bell when a fight opens from a menu or a result screen
+	if name == "fight" and self.screen ~= "fight" and self.nodes.world then
+		audio.play("bell", { jitter = 0, gain = 0.8 })
+	end
 	self.screen = name
 	if self.nodes.pause_dim then
 		-- the result screen keeps the arena behind a light dim so the map and buttons read first
@@ -980,6 +988,7 @@ function pause_restart(self)
 	self.paused = false
 	reset_round(self)
 	show_screen(self, "fight")
+	audio.play("bell", { jitter = 0, gain = 0.8 })
 	poki.gameplay_start()
 end
 
@@ -1188,10 +1197,13 @@ function finish_campaign(self, p1_wins)
 		self.last_result = "win"
 		self.result_reward = reward
 		self.status_text = i18n.t("you_win") .. "  +" .. reward
+		audio.play("win", { jitter = 0 })
+		audio.play("coin", { gain = 0.5 })
 	else
 		self.last_result = "lose"
 		self.result_reward = 0
 		self.status_text = i18n.t("you_lose")
+		audio.play("lose", { jitter = 0 })
 	end
 	self.phase = "result"
 	show_screen(self, "result")
@@ -1478,6 +1490,7 @@ local function update_drops(self, dt)
 		for _, f in ipairs({ self.p1, self.p2 }) do
 			if f.grounded and f.toppled <= 0 and math.abs(f.x - d.x) < 52 then
 				weapons.equip(f, d.weapon)
+				audio.play("pickup", { gain = f == self.p1 and 0.6 or 0.4 })
 				gui.delete_node(d.node)
 				table.remove(self.drops, i)
 				picked = true
@@ -1561,9 +1574,11 @@ local function try_hit(attacker, defender, self)
 	defender.hp = math.max(0, defender.hp - dmg)
 	defender.x = defender.x + attacker.facing * 26
 	defender.vx = attacker.facing * kb
+	local was_down = (defender.toppled or 0) > 0
 	lean.on_hit(defender, attacker.facing, T)
 	spawn_impact(self, defender.x, defender.y + 296) -- above the name and the HP bar
-	weapons.consume(attacker)
+	local weapon = attacker.weapon and weapons.get(attacker.weapon)
+	local weapon_broke = weapons.consume(attacker)
 	defender.flash = 0.08
 	defender.squash = 0.1
 	self.hit_flash = 0.12
@@ -1581,7 +1596,20 @@ local function try_hit(attacker, defender, self)
 		self.hit_stop = power >= 1.2 and 0.085 or 0.055
 	end
 	self.p2.bot_timer = 0
-	audio.play("hit", { gain = 0.8, ladder = true })
+
+	-- sound: material of the weapon (or a bare-hand take), a low layer for heavy hits,
+	-- the KO boom, a stun twinkle when the hit topples, a crack when the weapon breaks
+	local hit_sfx = weapon and weapon.sfx and ("hit_" .. weapon.sfx) or PUNCHES[math.random(#PUNCHES)]
+	audio.play(hit_sfx, { gain = 0.85, ladder = true })
+	if defender.hp <= 0 then
+		audio.play("ko", { jitter = 0.02 })
+	elseif power >= 1.2 then
+		audio.play("heavy", { gain = 0.7 })
+	end
+	if not was_down and (defender.toppled or 0) > 0 and defender.hp > 0 then
+		audio.play("stun", { gain = 0.55 })
+	end
+	if weapon_broke then audio.play("weapon_break", { gain = 0.8 }) end
 end
 
 local function step_fighter(f, other, self, dt)
@@ -1602,6 +1630,25 @@ local function step_fighter(f, other, self, dt)
 	-- take-off happened since the last step (player input or the bot)
 	if f.prev_grounded and not f.grounded then
 		fx.dust(self.fx, f.x, GROUND, 3, 0.7, self.dust_color)
+		audio.play("jump", { gain = 0.5 })
+	end
+
+	-- out of stamina: one tired puff when it starts
+	local tired = (f.exhausted or 0) > 0
+	if tired and not f.was_tired then audio.play("tired", { gain = 0.6 }) end
+	f.was_tired = tired
+
+	-- a whoosh per turn of the spinning arm; longer weapons sound lower
+	if f.spinning then
+		f.swing_acc = (f.swing_acc or 0) + math.abs(f.arm_front_v or 0) * dt
+		if f.swing_acc >= 360 then
+			f.swing_acc = f.swing_acc - 360
+			local w = f.weapon and weapons.get(f.weapon)
+			local pitch = w and clamp(1.25 - w.length / 220, 0.7, 1.1) or 1.15
+			audio.play("whoosh", { gain = f == self.p1 and 0.5 or 0.38, pitch = pitch })
+		end
+	else
+		f.swing_acc = 250 -- the first turn of the next spin whooshes early
 	end
 
 	if not f.grounded then
@@ -1614,6 +1661,7 @@ local function step_fighter(f, other, self, dt)
 			lean.on_land(f, T)
 			f.grounded = true
 			fx.dust(self.fx, f.x, GROUND, 5, clamp(0.7 + impact / 1400, 0.7, 1.3), self.dust_color)
+			audio.play("land", { gain = clamp(0.35 + impact / 1500, 0.35, 0.8) })
 		end
 	else
 		f.x = f.x + f.vx * dt
@@ -1632,9 +1680,12 @@ local function step_fighter(f, other, self, dt)
 		if not f.falling then
 			if f.x < 90 then
 				fx.splash(self.fx, 50, GROUND, vmath.vector4(0.6, 0.8, 1.0, 1))
+				audio.play("splash")
 			else
 				fx.dust(self.fx, f.x, GROUND, 6, 1.2, self.dust_color)
 				fx.shake(self.fx, 0.35)
+				audio.play("land", { pitch = 0.7 })
+				audio.play("heavy", { gain = 0.6 })
 			end
 		end
 		f.hp = 0
@@ -1918,6 +1969,7 @@ local function check_result(self)
 				local key = s.p1 >= 5 and "p1_win" or "p2_win"
 				self.status_text = i18n.t(key) .. "  " .. s.p1 .. ":" .. s.p2 .. "\n" .. i18n.t("rematch")
 				analytics.fight_end("pvp", s.p1 >= 5 and "p1" or "p2")
+				audio.play("win", { jitter = 0 })
 			else
 				self.phase = "round_end"
 				self.round_end_t = 1.5
@@ -1975,6 +2027,7 @@ function update(self, dt)
 		self.round_end_t = (self.round_end_t or 0) - dt
 		if self.round_end_t <= 0 then
 			reset_round(self)
+			audio.play("bell", { jitter = 0, gain = 0.8 })
 			poki.gameplay_start()
 		end
 	end
@@ -1996,6 +2049,7 @@ function on_input(self, action_id, action)
 	if (action_id == hash("click") or action_id == hash("touch_multi")) and action.pressed then
 		local b = button_at(self, action.x, action.y)
 		if b then
+			audio.play("click", { jitter = 0.03 })
 			b.cb(self)
 			return true
 		end
@@ -2018,7 +2072,10 @@ function on_input(self, action_id, action)
 			if action_id == hash("back") then show_screen(self, "menu"); return true end
 		elseif s == "shop" then
 			if action_id == hash("upgrade") then
-				if economy.buy_hp(self.progress) then progress.save(self.progress) end
+				if economy.buy_hp(self.progress) then
+					progress.save(self.progress)
+					audio.play("coin")
+				end
 				return true
 			end
 			if action_id == hash("menu1") then select_skin(self, "default"); return true end

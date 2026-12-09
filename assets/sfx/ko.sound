@@ -1,6 +1,6 @@
-sound: "/assets/sfx/hit.wav"
+sound: "/assets/sfx/ko.wav"
 looping: 0
 group: "sfx"
-gain: 1.0
+gain: 1.00
 pan: 0.0
 speed: 1.0

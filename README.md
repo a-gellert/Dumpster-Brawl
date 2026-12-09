@@ -20,6 +20,7 @@ powershell -File tools/package.ps1            # dist/dumpster-brawl-web.zip
 node tools/gen_sprites.js --preview captures/sprites   # weapons, body, props
 node tools/gen_faces.js --preview captures/sprites   # profile faces
 node tools/gen_scene.js --preview captures/scene      # arena backdrop + UI skins (scene.atlas)
+node tools/gen_sfx.js --report                          # 24 synthesized sounds + main/audio.go
 powershell -File tools/smoke.ps1 -Size 1600x900 -Cfg "duel.arena=beach" -Steps "wait:5;click:800,300;wait:3;shot:beach"
 node tools/font_chars.js                                # rebuild .font extras
 node tools/check_glyphs.js --font assets/fonts/game_font.font --locales game/data/locales --strict
@@ -68,6 +69,19 @@ hand; change the generator and rerun. `tools/gen_faces.js` does the profile face
 `tools/gen_scene.js` writes the tintable scene and UI textures into `scene.atlas`; the city
 layout comes from `game/core/scenery.lua` (seeded per arena) and colours from
 `arenas_db[id].scene`.
+
+## Sound
+
+All sounds are synthesized by `tools/gen_sfx.js` (16 kHz mono WAV, deterministic) into
+`assets/sfx/`, together with the `.sound` components and `main/audio.go`. Groups: `sfx`
+(gameplay), `ui` (clicks, coins), `jingle` (bell, win, lose); mix levels live in the generator.
+
+- Hits by weapon material (`weapons_db[id].sfx`: wood, metal, soft, glass), three bare-hand
+  punch takes, a low layer for heavy hits, KO boom with a bell ring; pitch climbs in a combo.
+- A whoosh per turn of the spinning arm (longer weapons lower), jump, landing by impact,
+  a tired puff, stun twinkle, weapon pickup and weapon break.
+- Props knock and break; splash on a pond ring-out, thud on the road side.
+- Boxing bell when a fight or round starts, button clicks, coins, win and lose jingles.
 
 ## Menus
 
