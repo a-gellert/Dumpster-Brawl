@@ -23,5 +23,9 @@ textures {
   name: "props"
   texture: "/assets/atlas/props.atlas"
 }
+textures {
+  name: "scene"
+  texture: "/assets/atlas/scene.atlas"
+}
 material: "/builtins/materials/gui.material"
-max_nodes: 1024
+max_nodes: 2048

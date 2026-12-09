@@ -10,3 +10,5 @@ images {
 images {
   image: "/assets/gen/sprites/metal.png"
 }
+margin: 2
+extrude_borders: 2

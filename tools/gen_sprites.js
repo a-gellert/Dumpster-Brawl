@@ -251,7 +251,7 @@ for (const [name, draw] of Object.entries(WEAPONS)) {
 function atlas(file, images) {
 	const body = images.map((img) => (img.startsWith("assets/") ? img : "assets/gen/sprites/" + img))
 		.map((img) => `images {\n  image: "/${img}"\n}\n`)
-		.join("");
+		.join("") + "margin: 2\nextrude_borders: 2\n";
 	fs.writeFileSync(path.join(ATLAS, file), body, "utf8");
 }
 atlas("weapons.atlas", Object.keys(WEAPONS).map((n) => n + ".png"));

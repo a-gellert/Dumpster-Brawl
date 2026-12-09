@@ -34,3 +34,5 @@ images {
 images {
   image: "/assets/gen/sprites/w_dumbbell.png"
 }
+margin: 2
+extrude_borders: 2

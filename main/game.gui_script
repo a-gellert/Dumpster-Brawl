@@ -14,6 +14,7 @@ local T = require("game.data.tuning")
 local i18n = require("game.platform.i18n")
 local poki = require("game.platform.poki")
 local audio = require("game.platform.audio")
+local scene = require("game.view.scene")
 
 local W = T.arena.width
 local H = T.arena.height
@@ -248,7 +249,8 @@ local function update_background(self, dt)
 	self.bg_t = (self.bg_t or 0) + dt
 	local n = self.nodes
 	local t = self.bg_t
-	gui.set_position(n.fog, vmath.vector3(0, GROUND + 90 + math.sin(t * 0.5) * 4, 0))
+	gui.set_position(n.fog, vmath.vector3(0, GROUND - 6 + math.sin(t * 0.5) * 4, 0))
+	scene.update(self.scene, dt)
 	if self.outdoor then
 		for _, c in ipairs(n.clouds) do
 			c.x = c.x + c.speed * dt
@@ -303,6 +305,9 @@ function init(self)
 	if sys and sys.get_config_string then
 		local ok, v = pcall(sys.get_config_string, "duel.cast", "")
 		self.cast = ok and v == "1"
+		-- capture/QA: force an arena for every fight (--config=duel.arena=beach)
+		local ok2, a = pcall(sys.get_config_string, "duel.arena", "")
+		if ok2 and arenas_db[a] then self.force_arena = a end
 	end
 
 	poki.set_pause_handler(function(paused)
@@ -362,7 +367,7 @@ function init(self)
 
 	local n = self.nodes
 	n.bg = box(vmath.vector3(0, 0, 0), vmath.vector3(W, H, 0), C.bg, gui.PIVOT_SW)
-	n.fog = box(vmath.vector3(0, GROUND + 90, 0), vmath.vector3(W, 220, 0), C.fog, gui.PIVOT_SW)
+	self.scene = scene.create_back({ width = W, height = H, ground = GROUND })
 
 	n.clouds = {
 		{ node = sprite(vmath.vector3(260, 720, 0), vmath.vector3(220, 80, 0), "props", "cloud", gui.PIVOT_CENTER), x = 260, y = 720, w = 220, h = 80, speed = 14, phase = 0 },
@@ -370,6 +375,8 @@ function init(self)
 		{ node = sprite(vmath.vector3(1240, 700, 0), vmath.vector3(260, 95, 0), "props", "cloud", gui.PIVOT_CENTER), x = 1240, y = 700, w = 260, h = 95, speed = 18, phase = 4.2 },
 	}
 	for _, c in ipairs(n.clouds) do gui.set_enabled(c.node, false) end
+	scene.create_front(self.scene)
+	n.fog = self.scene.haze_near
 	n.motes = {}
 	for i = 1, 12 do
 		local node = tex(vmath.vector3(0, 0, 0), vmath.vector3(7, 7, 0), C.ground_line, gui.PIVOT_CENTER, "circle")
@@ -384,10 +391,6 @@ function init(self)
 		gui.set_position(node, vmath.vector3(n.motes[i].x, n.motes[i].y, 0))
 	end
 
-	n.pond = box(vmath.vector3(0, 0, 0), vmath.vector3(100, GROUND, 0), C.water, gui.PIVOT_SW)
-	n.road = box(vmath.vector3(W - 100, 0, 0), vmath.vector3(100, GROUND, 0), C.road, gui.PIVOT_SW)
-	n.ground = box(vmath.vector3(0, GROUND, 0), vmath.vector3(W, 8, 0), C.ground, gui.PIVOT_SW)
-	n.ground_line = box(vmath.vector3(0, GROUND + 8, 0), vmath.vector3(W, 3, 0), C.ground_line, gui.PIVOT_SW)
 
 	n.tree_trunk = box(vmath.vector3(120, GROUND, 0), vmath.vector3(28, 150, 0), C.trunk, gui.PIVOT_S)
 	n.tree_top = sprite(vmath.vector3(120, GROUND + 200, 0), vmath.vector3(170, 170, 0), "props", "tree_crown", gui.PIVOT_CENTER)
@@ -405,6 +408,8 @@ function init(self)
 		gui.play_flipbook(n[key], "metal")
 	end
 
+	n.p1_shadow = sprite(vmath.vector3(0, GROUND, 0), vmath.vector3(170, 34, 0), "scene", "glow", gui.PIVOT_CENTER)
+	n.p2_shadow = sprite(vmath.vector3(0, GROUND, 0), vmath.vector3(170, 34, 0), "scene", "glow", gui.PIVOT_CENTER)
 	n.p1_body_outline = tex(vmath.vector3(0, 0, 0), vmath.vector3(122, 162, 0), C.outline, gui.PIVOT_S, "circle")
 	n.p1_arm_back = tex(vmath.vector3(0, 0, 0), vmath.vector3(18, 70, 0), C.p1, gui.PIVOT_N, "circle")
 	n.p1_body = sprite(vmath.vector3(0, 0, 0), vmath.vector3(112, 152, 0), "body", "body", gui.PIVOT_S)
@@ -415,7 +420,6 @@ function init(self)
 	n.p1_hand = tex(vmath.vector3(0, 0, 0), vmath.vector3(22, 22, 0), C.p1_head, gui.PIVOT_CENTER, "circle")
 	n.p1_weapon = sprite(vmath.vector3(0, 0, 0), vmath.vector3(70, 35, 0), "weapons", "w_bottle", gui.PIVOT_W)
 	gui.set_enabled(n.p1_weapon, false)
-	n.p1_arrow = box(vmath.vector3(0, 0, 0), vmath.vector3(52, 10, 0), C.gold, gui.PIVOT_CENTER)
 	n.p1_hp_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 18, 0), C.HP_BG, gui.PIVOT_W)
 	n.p1_hp = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 12, 0), C.hp_ok, gui.PIVOT_W)
 	n.p1_stamina_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 7, 0), C.HP_BG, gui.PIVOT_W)
@@ -434,7 +438,6 @@ function init(self)
 	n.p2_hand = tex(vmath.vector3(0, 0, 0), vmath.vector3(22, 22, 0), C.p2_head, gui.PIVOT_CENTER, "circle")
 	n.p2_weapon = sprite(vmath.vector3(0, 0, 0), vmath.vector3(70, 35, 0), "weapons", "w_bottle", gui.PIVOT_W)
 	gui.set_enabled(n.p2_weapon, false)
-	n.p2_arrow = box(vmath.vector3(0, 0, 0), vmath.vector3(52, 10, 0), C.gold, gui.PIVOT_CENTER)
 	n.p2_hp_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 18, 0), C.HP_BG, gui.PIVOT_W)
 	n.p2_hp = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 12, 0), C.hp_ok, gui.PIVOT_W)
 	n.p2_stamina_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 7, 0), C.HP_BG, gui.PIVOT_W)
@@ -442,6 +445,7 @@ function init(self)
 	gui.set_enabled(n.p2_stamina_bg, false)
 	gui.set_enabled(n.p2_stamina, false)
 	n.p2_name = label(vmath.vector3(0, 0, 0), i18n.t("bot"), 0.8, C.text)
+	scene.create_overlay(self.scene)
 	n.pause_dim = box(vmath.vector3(0, 0, 0), vmath.vector3(W, H, 0), vmath.vector4(0.02, 0.02, 0.03, 0.62), gui.PIVOT_SW)
 	gui.set_enabled(n.pause_dim, false)
 
@@ -610,7 +614,7 @@ function reset_round(self)
 	self.p1 = new_fighter(560, 1, p1_color, p1_head, player_hp, p1_scale, p1_id)
 	self.p2 = new_fighter(1040, -1, enemy_color, enemy_head, enemy_hp, ef.scale, fighter_id)
 	self.enemy_damage = (self.mode == "campaign" and self.campaign and self.campaign.damage) or 1
-	local arena_id = (self.mode == "campaign" and self.campaign and self.campaign.arena) or "park"
+	local arena_id = self.force_arena or (self.mode == "campaign" and self.campaign and self.campaign.arena) or "park"
 	apply_arena(self, arena_id)
 	self.timer = T.fight.timer
 	self.phase = "fight"
@@ -647,11 +651,11 @@ function set_fight_visible(self, on)
 	local n = self.nodes
 	if not n then return end
 	local keys = {
-		"p1_body", "p1_head", "p1_arrow", "p1_hp_bg", "p1_hp",
+		"p1_body", "p1_head", "p1_shadow", "p1_hp_bg", "p1_hp",
 		"p1_stamina_bg", "p1_stamina",
 		"p1_body_outline", "p1_arm_back", "p1_arm_front", "p1_forearm", "p1_elbow", "p1_hand",
 		"p1_weapon", "p1_name",
-		"p2_body", "p2_head", "p2_arrow", "p2_hp_bg", "p2_hp",
+		"p2_body", "p2_head", "p2_shadow", "p2_hp_bg", "p2_hp",
 		"p2_stamina_bg", "p2_stamina",
 		"p2_body_outline", "p2_arm_back", "p2_arm_front", "p2_forearm", "p2_elbow", "p2_hand",
 		"p2_weapon", "p2_name", "arena_name",
@@ -960,12 +964,10 @@ function apply_arena(self, id)
 	local a = arenas_db[id] or arenas_db.park
 	self.arena_id = id
 	self.outdoor = (id == "park" or id == "yard" or id == "beach" or id == "busstop")
-	gui.set_color(n.bg, c4(a.bg))
-	gui.set_color(n.fog, c4(a.fog))
-	gui.set_color(n.ground, c4(a.ground))
-	gui.set_color(n.ground_line, c4(a.line))
+	gui.set_color(n.bg, c4(a.scene.sky_top))
+	scene.apply(self.scene, id, a)
 
-	local cloud_color = vmath.vector4(a.fog[1] + 0.08, a.fog[2] + 0.08, a.fog[3] + 0.09, 0.55)
+	local cloud_color = scene.cloud_color(a)
 	for _, c in ipairs(n.clouds) do
 		gui.set_enabled(c.node, self.outdoor)
 		gui.set_size(c.node, vmath.vector3(c.w, c.h, 0))
@@ -1540,10 +1542,11 @@ local function render_fighter(f, body_outline, arm_back, body, head, arm_front, 
 	gui.set_position(hand, vmath.vector3(fhx, fhy, 0))
 	gui.set_color(hand, ac)
 	f.hand_x, f.hand_y = fhx, fhy
-	gui.set_position(arrow, vmath.vector3(f.x, GROUND + 6, 0))
-	gui.set_rotation(arrow, vmath.vector3(0, 0, 0))
-	gui.set_color(arrow, C.HP_BG)
-	gui.set_size(arrow, vmath.vector3(64, 8, 0))
+	-- contact shadow: shrinks and fades while the fighter is in the air
+	local lift = clamp(1 - (f.y - GROUND) / 420, 0.3, 1)
+	gui.set_position(arrow, vmath.vector3(f.x + math.sin(rad) * 18 * sc, GROUND + 6, 0))
+	gui.set_size(arrow, vmath.vector3(176 * sc * lift, 36 * sc * lift, 0))
+	gui.set_color(arrow, vmath.vector4(0, 0, 0, 0.62 * lift))
 
 	local k = (f.squash or 0) / 0.12
 	local sx = 1 + 0.18 * k
@@ -1575,8 +1578,8 @@ local function render(self)
 	local n = self.nodes
 	local fighting = (self.screen == "fight" or self.screen == "result")
 	if fighting then
-		render_fighter(self.p1, n.p1_body_outline, n.p1_arm_back, n.p1_body, n.p1_head, n.p1_arm_front, n.p1_forearm, n.p1_elbow, n.p1_hand, n.p1_arrow, n.p1_hp_bg, n.p1_hp, n.p1_stamina_bg, n.p1_stamina, n.p1_name)
-		render_fighter(self.p2, n.p2_body_outline, n.p2_arm_back, n.p2_body, n.p2_head, n.p2_arm_front, n.p2_forearm, n.p2_elbow, n.p2_hand, n.p2_arrow, n.p2_hp_bg, n.p2_hp, n.p2_stamina_bg, n.p2_stamina, n.p2_name)
+		render_fighter(self.p1, n.p1_body_outline, n.p1_arm_back, n.p1_body, n.p1_head, n.p1_arm_front, n.p1_forearm, n.p1_elbow, n.p1_hand, n.p1_shadow, n.p1_hp_bg, n.p1_hp, n.p1_stamina_bg, n.p1_stamina, n.p1_name)
+		render_fighter(self.p2, n.p2_body_outline, n.p2_arm_back, n.p2_body, n.p2_head, n.p2_arm_front, n.p2_forearm, n.p2_elbow, n.p2_hand, n.p2_shadow, n.p2_hp_bg, n.p2_hp, n.p2_stamina_bg, n.p2_stamina, n.p2_name)
 		render_weapon(self.p1, n.p1_weapon)
 		render_weapon(self.p2, n.p2_weapon)
 	end

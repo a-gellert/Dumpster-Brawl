@@ -1,0 +1,53 @@
+images {
+  image: "/assets/gen/scene/grad.png"
+}
+images {
+  image: "/assets/gen/scene/glow.png"
+}
+images {
+  image: "/assets/gen/scene/vignette.png"
+}
+images {
+  image: "/assets/gen/scene/cone.png"
+}
+images {
+  image: "/assets/gen/scene/star.png"
+}
+images {
+  image: "/assets/gen/scene/moon.png"
+}
+images {
+  image: "/assets/gen/scene/ground.png"
+}
+images {
+  image: "/assets/gen/scene/planks.png"
+}
+images {
+  image: "/assets/gen/scene/grass.png"
+}
+images {
+  image: "/assets/gen/scene/hedge.png"
+}
+images {
+  image: "/assets/gen/scene/wave.png"
+}
+images {
+  image: "/assets/gen/scene/lamp.png"
+}
+images {
+  image: "/assets/gen/scene/tiles.png"
+}
+images {
+  image: "/assets/gen/scene/panel.png"
+}
+images {
+  image: "/assets/gen/scene/window.png"
+}
+images {
+  image: "/assets/gen/scene/btn.png"
+}
+images {
+  image: "/assets/gen/scene/round.png"
+}
+margin: 2
+extrude_borders: 2

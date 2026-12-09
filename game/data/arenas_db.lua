@@ -1,5 +1,6 @@
 -- game/data/arenas_db.lua
 -- Палитры и пропорции фоновых объектов. Формы общие, меняются цвета и размеры.
+-- scene: фон (game/view/scene.lua). style = city | sea | office | kitchen.
 return {
 	park = {
 		name = "PARK",
@@ -8,6 +9,15 @@ return {
 		tree = { x = 120, tw = 28, th = 150, top = 170, top_y = 200, trunk = { 0.32, 0.23, 0.18 }, leaf = { 0.24, 0.55, 0.32 } },
 		bench = { x = 250, y = 62, w = 220, h = 18, color = { 0.55, 0.35, 0.20 }, legs = true },
 		big = { x = 1380, w = 200, h = 130, color = { 0.22, 0.42, 0.35 }, lid = true },
+		scene = {
+			style = "city",
+			sky_top = { 0.05, 0.06, 0.15 }, sky_low = { 0.33, 0.24, 0.46 },
+			far = { 0.13, 0.12, 0.24 }, mid = { 0.09, 0.09, 0.17 },
+			win = { 1.0, 0.80, 0.46 }, hedge = { 0.08, 0.17, 0.14 },
+			haze = { 0.20, 0.16, 0.31 }, floor = { 0.42, 0.35, 0.36 },
+			grass = { 0.26, 0.50, 0.30 }, light = { 1.0, 0.84, 0.55 },
+			moon = true, stars = 26, lamps = { 640, 1140 },
+		},
 	},
 	office = {
 		name = "OFFICE",
@@ -16,6 +26,14 @@ return {
 		tree = { x = 180, tw = 12, th = 220, top = 54, top_y = 210, trunk = { 0.22, 0.22, 0.25 }, leaf = { 0.92, 0.86, 0.62 } },
 		bench = { x = 280, y = 70, w = 260, h = 20, color = { 0.38, 0.28, 0.22 }, legs = false },
 		big = { x = 1370, w = 180, h = 170, color = { 0.34, 0.35, 0.40 }, lid = false },
+		scene = {
+			style = "office",
+			sky_top = { 0.04, 0.05, 0.12 }, sky_low = { 0.16, 0.20, 0.36 },
+			wall = { 0.34, 0.37, 0.45 }, base = { 0.17, 0.18, 0.23 },
+			win = { 0.75, 0.88, 1.0 }, frame = { 0.80, 0.82, 0.86 },
+			floor = { 0.34, 0.36, 0.44 }, light = { 0.82, 0.92, 1.0 },
+			windows = { 800 },
+		},
 	},
 	yard = {
 		name = "YARD",
@@ -24,6 +42,15 @@ return {
 		tree = { x = 120, tw = 16, th = 180, top = 30, top_y = 160, trunk = { 0.28, 0.26, 0.24 }, leaf = { 0.55, 0.55, 0.50 } },
 		bench = { x = 300, y = 60, w = 220, h = 18, color = { 0.48, 0.34, 0.22 }, legs = true },
 		big = { x = 1380, w = 210, h = 140, color = { 0.24, 0.44, 0.36 }, lid = true },
+		scene = {
+			style = "city",
+			sky_top = { 0.07, 0.06, 0.10 }, sky_low = { 0.46, 0.24, 0.17 },
+			far = { 0.16, 0.12, 0.15 }, mid = { 0.11, 0.09, 0.11 },
+			win = { 1.0, 0.72, 0.40 }, hedge = { 0.12, 0.13, 0.10 },
+			haze = { 0.30, 0.18, 0.15 }, floor = { 0.44, 0.39, 0.36 },
+			grass = { 0.40, 0.44, 0.26 }, light = { 1.0, 0.66, 0.34 },
+			moon = false, stars = 10, lamps = { 900 },
+		},
 	},
 	kitchen = {
 		name = "KITCHEN",
@@ -32,6 +59,14 @@ return {
 		tree = { x = 110, tw = 96, th = 180, top = 0, top_y = 0, trunk = { 0.78, 0.78, 0.80 }, leaf = { 0.78, 0.78, 0.80 } },
 		bench = { x = 300, y = 60, w = 260, h = 18, color = { 0.60, 0.44, 0.28 }, legs = true },
 		big = { x = 1390, w = 160, h = 150, color = { 0.30, 0.30, 0.34 }, lid = false },
+		scene = {
+			style = "kitchen",
+			sky_top = { 0.05, 0.06, 0.16 }, sky_low = { 0.20, 0.18, 0.38 },
+			wall = { 0.46, 0.57, 0.54 }, base = { 0.36, 0.27, 0.20 },
+			win = { 1.0, 0.82, 0.50 }, frame = { 0.94, 0.92, 0.86 },
+			floor = { 0.62, 0.48, 0.34 }, light = { 1.0, 0.88, 0.66 },
+			windows = { 760 },
+		},
 	},
 	beach = {
 		name = "BEACH",
@@ -40,6 +75,14 @@ return {
 		tree = { x = 120, tw = 18, th = 200, top = 160, top_y = 210, trunk = { 0.40, 0.30, 0.20 }, leaf = { 0.30, 0.62, 0.40 } },
 		bench = { x = 260, y = 36, w = 220, h = 16, color = { 0.25, 0.62, 0.62 }, legs = false },
 		big = { x = 1380, w = 180, h = 120, color = { 0.52, 0.38, 0.24 }, lid = true },
+		scene = {
+			style = "sea",
+			sky_top = { 0.14, 0.17, 0.38 }, sky_low = { 0.88, 0.50, 0.42 },
+			sun = { 1.0, 0.78, 0.46 }, sea = { 0.10, 0.27, 0.42 },
+			haze = { 0.74, 0.44, 0.42 },
+			floor = { 0.90, 0.76, 0.54 }, light = { 1.0, 0.80, 0.55 },
+			stars = 0,
+		},
 	},
 	busstop = {
 		name = "BUS STOP",
@@ -48,5 +91,14 @@ return {
 		tree = { x = 120, tw = 10, th = 180, top = 60, top_y = 170, trunk = { 0.30, 0.30, 0.32 }, leaf = { 0.28, 0.52, 0.72 } },
 		bench = { x = 300, y = 60, w = 220, h = 18, color = { 0.46, 0.32, 0.22 }, legs = true },
 		big = { x = 1380, w = 200, h = 150, color = { 0.25, 0.34, 0.38 }, lid = true },
+		scene = {
+			style = "city",
+			sky_top = { 0.04, 0.05, 0.09 }, sky_low = { 0.20, 0.27, 0.38 },
+			far = { 0.11, 0.13, 0.18 }, mid = { 0.08, 0.09, 0.13 },
+			win = { 0.78, 0.90, 1.0 }, hedge = { 0.07, 0.10, 0.12 },
+			haze = { 0.15, 0.19, 0.26 }, floor = { 0.34, 0.34, 0.37 },
+			light = { 0.84, 0.94, 1.0 },
+			moon = true, stars = 16, lamps = { 700, 1240 },
+		},
 	},
 }
