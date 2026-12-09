@@ -390,7 +390,13 @@ add("puff");
 	save("btn", img);
 	add("btn");
 }
-// Plain rounded fill for outlines, shadows and HP bars.
+// Pill for bars and tracks: 48x16, radius 8; 9-slice left/right 8, stretches to any width.
+{
+	const sd = SDF.rect(24, 8, 23, 7, 7);
+	save("pill", image(48, 16, (x, y) => [255, 255, 255, clamp01(0.5 - sd(x, y))]));
+	add("pill");
+}
+// Plain rounded fill for outlines, shadows and panels.
 {
 	const sd = SDF.rect(32, 32, 30, 30, 14);
 	save("round", image(64, 64, (x, y) => [255, 255, 255, clamp01(0.5 - sd(x, y))]));

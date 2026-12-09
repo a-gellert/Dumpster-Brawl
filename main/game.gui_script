@@ -50,6 +50,15 @@ local C = {
 	btn_shadow = vmath.vector4(0.0, 0.0, 0.02, 0.45),
 	gold_edge = vmath.vector4(0.80, 0.52, 0.14, 1),
 	flash_outfit = vmath.vector4(1, 1, 1, 0.25),
+	hp_mid = vmath.vector4(1.0, 0.80, 0.26, 1),
+	bar_frame = vmath.vector4(0.06, 0.05, 0.08, 0.9),
+	bar_frame_you = vmath.vector4(0.92, 0.66, 0.20, 1),
+	bar_ghost = vmath.vector4(1.0, 0.93, 0.80, 0.9),
+	bar_gloss = vmath.vector4(1, 1, 1, 0.32),
+	bar_tick = vmath.vector4(0, 0, 0, 0.35),
+	map_locked_face = vmath.vector4(0.30, 0.29, 0.36, 1),
+	pause_dim = vmath.vector4(0.02, 0.02, 0.03, 0.62),
+	result_dim = vmath.vector4(0.02, 0.02, 0.03, 0.45),
 	tired_outfit = vmath.vector4(0.72, 0.72, 0.78, 1),
 	panel = vmath.vector4(0.04, 0.03, 0.07, 0.55),
 	text_outline = vmath.vector4(0.05, 0.04, 0.08, 0.9),
@@ -114,6 +123,31 @@ local function skin(n, frame)
 	gui.play_flipbook(n, frame)
 	gui.set_slice9(n, vmath.vector4(20, 20, 20, 20))
 	return n
+end
+
+local BAR_W = 150
+-- Bar nodes per fighter, in draw order (prefix "p1_" / "p2_").
+local BAR_KEYS = { "hp_rim", "hp_bg", "hp_ghost", "hp", "hp_gloss", "tick1", "tick2", "tick3", "stamina_bg", "stamina" }
+
+local function pill(n)
+	gui.set_texture(n, "scene")
+	gui.play_flipbook(n, "pill")
+	gui.set_slice9(n, vmath.vector4(8, 0, 8, 0))
+	return n
+end
+
+local function make_bars(n, p)
+	local W0 = vmath.vector3(0, 0, 0)
+	n[p .. "_hp_rim"] = pill(box(W0, vmath.vector3(BAR_W + 14, 30, 0), C.bar_frame, gui.PIVOT_W))
+	n[p .. "_hp_bg"] = pill(box(W0, vmath.vector3(BAR_W + 8, 24, 0), C.bar_frame, gui.PIVOT_W))
+	n[p .. "_hp_ghost"] = pill(box(W0, vmath.vector3(BAR_W, 14, 0), C.bar_ghost, gui.PIVOT_W))
+	n[p .. "_hp"] = pill(box(W0, vmath.vector3(BAR_W, 14, 0), C.hp_ok, gui.PIVOT_W))
+	n[p .. "_hp_gloss"] = pill(box(W0, vmath.vector3(BAR_W - 6, 4, 0), C.bar_gloss, gui.PIVOT_W))
+	for k = 1, 3 do
+		n[p .. "_tick" .. k] = box(W0, vmath.vector3(2, 12, 0), C.bar_tick, gui.PIVOT_CENTER)
+	end
+	n[p .. "_stamina_bg"] = pill(box(W0, vmath.vector3(BAR_W, 10, 0), C.bar_frame, gui.PIVOT_W))
+	n[p .. "_stamina"] = pill(box(W0, vmath.vector3(BAR_W - 4, 6, 0), C.stamina, gui.PIVOT_W))
 end
 
 local function set_button_visible(b, on)
@@ -477,12 +511,7 @@ function init(self)
 	n.p1_hand = tex(vmath.vector3(0, 0, 0), vmath.vector3(22, 22, 0), C.p1_head, gui.PIVOT_CENTER, "circle")
 	n.p1_weapon = sprite(vmath.vector3(0, 0, 0), vmath.vector3(70, 35, 0), "weapons", "w_bottle", gui.PIVOT_W)
 	gui.set_enabled(n.p1_weapon, false)
-	n.p1_hp_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 18, 0), C.HP_BG, gui.PIVOT_W)
-	n.p1_hp = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 12, 0), C.hp_ok, gui.PIVOT_W)
-	n.p1_stamina_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 7, 0), C.HP_BG, gui.PIVOT_W)
-	n.p1_stamina = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 4, 0), C.stamina, gui.PIVOT_W)
-	gui.set_enabled(n.p1_stamina_bg, false)
-	gui.set_enabled(n.p1_stamina, false)
+	make_bars(n, "p1")
 	n.p1_name = label(vmath.vector3(0, 0, 0), i18n.t("you"), 0.8, C.text)
 
 	n.p2_body_outline = tex(vmath.vector3(0, 0, 0), vmath.vector3(122, 162, 0), C.outline, gui.PIVOT_S, "circle")
@@ -496,12 +525,7 @@ function init(self)
 	n.p2_hand = tex(vmath.vector3(0, 0, 0), vmath.vector3(22, 22, 0), C.p2_head, gui.PIVOT_CENTER, "circle")
 	n.p2_weapon = sprite(vmath.vector3(0, 0, 0), vmath.vector3(70, 35, 0), "weapons", "w_bottle", gui.PIVOT_W)
 	gui.set_enabled(n.p2_weapon, false)
-	n.p2_hp_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 18, 0), C.HP_BG, gui.PIVOT_W)
-	n.p2_hp = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 12, 0), C.hp_ok, gui.PIVOT_W)
-	n.p2_stamina_bg = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 7, 0), C.HP_BG, gui.PIVOT_W)
-	n.p2_stamina = box(vmath.vector3(0, 0, 0), vmath.vector3(150, 4, 0), C.stamina, gui.PIVOT_W)
-	gui.set_enabled(n.p2_stamina_bg, false)
-	gui.set_enabled(n.p2_stamina, false)
+	make_bars(n, "p2")
 	n.p2_name = label(vmath.vector3(0, 0, 0), i18n.t("bot"), 0.8, C.text)
 	self.fx = fx.create({ parent = n.world, width = W, height = H, ground = GROUND })
 	self.dust_color = vmath.vector4(0.8, 0.75, 0.7, 0.55)
@@ -577,19 +601,43 @@ function init(self)
 	make_gold(sel_start)
 	make_button(self, "sel_back", 800, 165, 280, 52, i18n.t("back_btn"), function(s) show_screen(s, "menu") end)
 
-	self.progress_boxes = {}
-	local group_w = 5 * 24 + 4 * 6
-	local total_w = 6 * group_w + 5 * 22
-	local x0 = (W - total_w) * 0.5
-	for seg = 1, #campaign_db.segments do
-		for fight = 1, campaign_db.fights_per_segment do
-			local idx = (seg - 1) * campaign_db.fights_per_segment + fight
-			local x = x0 + (seg - 1) * (group_w + 22) + (fight - 1) * 30 + 12
-			local h = fight == campaign_db.fights_per_segment and 18 or 14
-			local node = box(vmath.vector3(x, 560, 0), vmath.vector3(24, h, 0), C.btn, gui.PIVOT_CENTER)
-			gui.set_enabled(node, false)
-			self.progress_boxes[idx] = node
+	-- campaign map: a track, a dot per fight, the segment opponent's face as the boss node
+	do
+		local per = campaign_db.fights_per_segment
+		local segs = #campaign_db.segments
+		local STEP, GAP, BOSS = 34, 34, 58
+		local group_w = (per - 1) * STEP + BOSS
+		local total_w = segs * group_w + (segs - 1) * GAP
+		local x0 = -total_w * 0.5
+		local map = { nodes = {}, x0 = x0, last_done = nil, pop_i = 0, pop_t = 0 }
+		map.root = gui.new_box_node(vmath.vector3(W * 0.5, 560, 0), vmath.vector3(0, 0, 0))
+		local function child(node)
+			gui.set_parent(node, map.root)
+			return node
 		end
+		map.track = child(pill(box(vmath.vector3(x0 - 6, 0, 0), vmath.vector3(total_w + 12, 14, 0), C.bar_frame, gui.PIVOT_W)))
+		map.fill = child(pill(box(vmath.vector3(x0, 0, 0), vmath.vector3(20, 6, 0), C.gold, gui.PIVOT_W)))
+		map.halo = child(sprite(vmath.vector3(0, 0, 0), vmath.vector3(40, 40, 0), "scene", "ring", gui.PIVOT_CENTER))
+		gui.set_blend_mode(map.halo, gui.BLEND_ADD)
+		for seg = 1, segs do
+			local gx = x0 + (seg - 1) * (group_w + GAP)
+			for fight = 1, per do
+				local boss = fight == per
+				local x = boss and (gx + (per - 1) * STEP + BOSS * 0.5) or (gx + (fight - 1) * STEP + 12)
+				local nd = { x = x, boss = boss }
+				if boss then
+					nd.ring = child(tex(vmath.vector3(x, 0, 0), vmath.vector3(BOSS + 6, BOSS + 6, 0), C.bar_frame, gui.PIVOT_CENTER, "circle"))
+					nd.dot = child(sprite(vmath.vector3(x, 0, 0), vmath.vector3(BOSS - 8, BOSS - 8, 0), "heads",
+						"face_" .. (campaign_db.segments[seg].fighter or "office"), gui.PIVOT_CENTER))
+				else
+					nd.ring = child(tex(vmath.vector3(x, 0, 0), vmath.vector3(24, 24, 0), C.bar_frame, gui.PIVOT_CENTER, "circle"))
+					nd.dot = child(tex(vmath.vector3(x, 0, 0), vmath.vector3(15, 15, 0), C.btn, gui.PIVOT_CENTER, "circle"))
+				end
+				map.nodes[(seg - 1) * per + fight] = nd
+			end
+		end
+		gui.set_enabled(map.root, false)
+		self.map = map
 	end
 
 	make_button(self, "fight_pause", 80, H - 95, 100, 72, "II", function(s) toggle_pause(s) end)
@@ -708,17 +756,21 @@ function set_fight_visible(self, on)
 	local n = self.nodes
 	if not n then return end
 	local keys = {
-		"p1_body", "p1_head", "p1_shadow", "p1_hp_bg", "p1_hp",
-		"p1_stamina_bg", "p1_stamina",
+		"p1_body", "p1_head", "p1_shadow",
 		"p1_body_outline", "p1_arm_back", "p1_arm_front", "p1_forearm", "p1_elbow", "p1_hand",
 		"p1_weapon", "p1_name", "p1_outfit",
-		"p2_body", "p2_head", "p2_shadow", "p2_hp_bg", "p2_hp",
-		"p2_stamina_bg", "p2_stamina",
+		"p2_body", "p2_head", "p2_shadow",
 		"p2_body_outline", "p2_arm_back", "p2_arm_front", "p2_forearm", "p2_elbow", "p2_hand",
 		"p2_weapon", "p2_name", "p2_outfit", "arena_name",
 	}
 	for _, key in ipairs(keys) do
 		if n[key] then gui.set_enabled(n[key], on) end
+	end
+	-- bars and names only while the fight runs; the result screen shows the map instead
+	local bars = on and self.screen == "fight"
+	for _, p in ipairs({ "p1_", "p2_" }) do
+		for _, k in ipairs(BAR_KEYS) do gui.set_enabled(n[p .. k], bars) end
+		gui.set_enabled(n[p .. "name"], bars)
 	end
 	if n.score then gui.set_enabled(n.score, on and self.mode == "pvp") end
 	if n.timer then gui.set_enabled(n.timer, on and self.screen == "fight") end
@@ -837,7 +889,11 @@ end
 
 function show_screen(self, name)
 	self.screen = name
-	if self.nodes.pause_dim then gui.set_enabled(self.nodes.pause_dim, false) end
+	if self.nodes.pause_dim then
+		-- the result screen keeps the arena behind a light dim so the map and buttons read first
+		gui.set_enabled(self.nodes.pause_dim, name == "result")
+		gui.set_color(self.nodes.pause_dim, C.result_dim)
+	end
 	local fighting = (name == "fight" or name == "result")
 	set_fight_visible(self, fighting)
 	set_buttons(self, name)
@@ -857,9 +913,11 @@ function show_screen(self, name)
 	end
 	if self.cast and name == "fight" then
 		local n = self.nodes
+		for _, p in ipairs({ "p1_", "p2_" }) do
+			for _, k in ipairs(BAR_KEYS) do gui.set_enabled(n[p .. k], false) end
+		end
 		for _, key in ipairs({
-			"p1_hp_bg", "p1_hp", "p1_stamina_bg", "p1_stamina", "p1_name",
-			"p2_hp_bg", "p2_hp", "p2_stamina_bg", "p2_stamina", "p2_name",
+			"p1_name", "p2_name",
 			"timer", "score", "arena_name", "hint", "coins", "title", "subtitle",
 			"mobile_note", "status", "touch_jump", "touch_jump_label", "touch_attack", "touch_attack_label",
 		}) do
@@ -890,6 +948,7 @@ function toggle_pause(self)
 		set_touch_visible(self, true)
 	end
 	gui.set_enabled(self.nodes.pause_dim, self.paused)
+	gui.set_color(self.nodes.pause_dim, C.pause_dim)
 end
 
 function toggle_mute(self)
@@ -1190,13 +1249,60 @@ local function update_progress_strip(self)
 		done = (p.segment - 1) * per + (p.fight - 1)
 	end
 	local current = (not p.completed) and (done + 1) or -1
-	for i, node in ipairs(self.progress_boxes or {}) do
-		local on = self.screen == "campaign"
-		gui.set_enabled(node, on)
-		if on then
-			local col = i <= done and C.gold or (i == current and C.white or C.btn)
-			gui.set_color(node, col)
+	local map = self.map
+	if not map then return end
+	local on = self.screen == "campaign" or (self.screen == "result" and self.mode == "campaign")
+	gui.set_enabled(map.root, on)
+	-- the result screen has its buttons higher up: lift the map above them
+	gui.set_position(map.root, vmath.vector3(W * 0.5, self.screen == "result" and 572 or 560, 0))
+	if not on then
+		map.last_done = done
+		return
+	end
+
+	-- a fight was just won: pop that node
+	local dt = self.dt or 0
+	if map.last_done and done > map.last_done then
+		map.pop_i, map.pop_t = done, 0.6
+	end
+	map.last_done = done
+	map.pop_t = math.max(0, map.pop_t - dt)
+
+	local t = self.bg_t or 0
+	for i, nd in ipairs(map.nodes) do
+		local state = i <= done and "done" or (i == current and "cur" or "lock")
+		local ring = state == "done" and C.gold_edge or (state == "cur" and C.white or C.bar_frame)
+		gui.set_color(nd.ring, ring)
+		if nd.boss then
+			gui.set_color(nd.dot, state == "lock" and C.map_locked_face or C.white)
+		else
+			gui.set_color(nd.dot, state == "done" and C.gold or (state == "cur" and C.white or C.btn))
 		end
+		local s = 1
+		if state == "cur" then s = 1.12 + 0.08 * math.sin(t * 5) end
+		if i == map.pop_i and map.pop_t > 0 then
+			local k = map.pop_t / 0.6
+			s = s + 0.6 * math.sin(k * math.pi) * k
+		end
+		gui.set_scale(nd.ring, vmath.vector3(s, s, 1))
+		gui.set_scale(nd.dot, vmath.vector3(s, s, 1))
+	end
+
+	-- gold fill up to the current fight (or the end)
+	local last = map.nodes[math.max(1, math.min(#map.nodes, current > 0 and current or #map.nodes))]
+	local fill_w = (done == 0) and 0 or (last.x - map.x0)
+	gui.set_enabled(map.fill, fill_w > 8)
+	gui.set_size(map.fill, vmath.vector3(math.max(8, fill_w), 6, 0))
+
+	local cur = current > 0 and map.nodes[current]
+	gui.set_enabled(map.halo, cur and true or false)
+	if cur then
+		local base = cur.boss and 96 or 46
+		local k = (t * 1.2) % 1
+		local hs = base * (1 + 0.6 * k)
+		gui.set_position(map.halo, vmath.vector3(cur.x, 0, 0))
+		gui.set_size(map.halo, vmath.vector3(hs, hs, 0))
+		gui.set_color(map.halo, vmath.vector4(1, 0.9, 0.6, 0.7 * (1 - k)))
 	end
 end
 
@@ -1456,7 +1562,7 @@ local function try_hit(attacker, defender, self)
 	defender.x = defender.x + attacker.facing * 26
 	defender.vx = attacker.facing * kb
 	lean.on_hit(defender, attacker.facing, T)
-	spawn_impact(self, defender.x, defender.y + 240)
+	spawn_impact(self, defender.x, defender.y + 296) -- above the name and the HP bar
 	weapons.consume(attacker)
 	defender.flash = 0.08
 	defender.squash = 0.1
@@ -1670,21 +1776,91 @@ local function render_fighter(f, body_outline, arm_back, body, head, arm_front, 
 	gui.set_color(outfit, flashing and C.flash_outfit or (tired and C.tired_outfit or C.white))
 	gui.set_color(head, C.white)
 
-	local bar_x = f.x - 75
-	local bar_y = f.y + 224
-	gui.set_position(hp_bg, vmath.vector3(bar_x, bar_y, 0))
-	gui.set_position(hp, vmath.vector3(bar_x, bar_y, 0))
-	local ratio = clamp(f.hp / (f.max_hp or T.fight.hp), 0, 1)
-	gui.set_size(hp, vmath.vector3(150 * ratio, 12, 0))
-	gui.set_color(hp, ratio > 0.35 and C.hp_ok or C.hp_bad)
-	gui.set_position(name, vmath.vector3(f.x, bar_y + 30, 0))
+end
 
-	local sbar_y = bar_y - 20
-	gui.set_position(stamina_bg, vmath.vector3(bar_x, sbar_y, 0))
-	gui.set_position(stamina, vmath.vector3(bar_x, sbar_y, 0))
-	local stamina_ratio = clamp((f.stamina or T.stamina.max) / T.stamina.max, 0, 1)
-	gui.set_size(stamina, vmath.vector3(150 * stamina_ratio, 4, 0))
-	gui.set_color(stamina, (f.exhausted or 0) > 0 and C.hp_bad or C.stamina)
+-- HP colour by share left: green -> yellow -> red.
+local function hp_color(r)
+	local g, y, d = C.hp_ok, C.hp_mid, C.hp_bad
+	if r >= 0.6 then return g end
+	if r >= 0.3 then
+		local k = (r - 0.3) / 0.3
+		return vmath.vector4(y.x + (g.x - y.x) * k, y.y + (g.y - y.y) * k, y.z + (g.z - y.z) * k, 1)
+	end
+	local k = r / 0.3
+	return vmath.vector4(d.x + (y.x - d.x) * k, d.y + (y.y - d.y) * k, d.z + (y.z - d.z) * k, 1)
+end
+
+-- Bars above a fighter: frame, damage ghost, fill, gloss, quarter ticks, stamina.
+local function render_bars(self, f, p, is_player)
+	if self.cast then return end -- trailer capture hides the bars
+	local n = self.nodes
+	local dt = self.paused and 0 or (self.dt or 0)
+	local ratio = clamp(f.hp / (f.max_hp or T.fight.hp), 0, 1)
+
+	-- a hit: flash and jolt the bar, hold the lost chunk before it drains
+	if f.bar_ratio and ratio < f.bar_ratio - 0.001 then
+		f.bar_flash = 0.2
+		f.ghost_hold = 0.4
+		if not f.ghost or f.ghost < f.bar_ratio then f.ghost = f.bar_ratio end
+	end
+	f.bar_ratio = ratio
+	f.ghost = math.max(ratio, f.ghost or ratio)
+	f.ghost_hold = math.max(0, (f.ghost_hold or 0) - dt)
+	if f.ghost_hold <= 0 then f.ghost = math.max(ratio, f.ghost - dt * 0.8) end
+	f.bar_flash = math.max(0, (f.bar_flash or 0) - dt)
+	f.bar_t = (f.bar_t or 0) + dt
+
+	local jolt = f.bar_flash > 0 and math.sin(f.bar_t * 90) * 5 * (f.bar_flash / 0.2) or 0
+	local x = f.x - BAR_W * 0.5 + jolt
+	local y = f.y + 224
+
+	-- dark frame for both; the player also gets a thin gold rim around it
+	gui.set_position(n[p .. "_hp_rim"], vmath.vector3(x - 7, y, 0))
+	gui.set_enabled(n[p .. "_hp_rim"], is_player)
+	gui.set_color(n[p .. "_hp_rim"], C.bar_frame_you)
+	gui.set_position(n[p .. "_hp_bg"], vmath.vector3(x - 4, y, 0))
+	gui.set_position(n[p .. "_hp_ghost"], vmath.vector3(x, y, 0))
+	gui.set_size(n[p .. "_hp_ghost"], vmath.vector3(math.max(0, BAR_W * f.ghost), 14, 0))
+	gui.set_enabled(n[p .. "_hp_ghost"], f.ghost > ratio + 0.002 and self.screen ~= "menu")
+
+	local fill = n[p .. "_hp"]
+	local w = BAR_W * ratio
+	gui.set_enabled(fill, w >= 6)
+	gui.set_position(fill, vmath.vector3(x, y, 0))
+	gui.set_size(fill, vmath.vector3(math.max(6, w), 14, 0))
+	local col = hp_color(ratio)
+	if f.bar_flash > 0.1 then
+		col = C.white
+	elseif ratio < 0.25 and ratio > 0 then
+		local pulse = 0.75 + 0.25 * math.sin(f.bar_t * 9)
+		col = vmath.vector4(col.x * pulse + 0.2 * (1 - pulse), col.y * pulse, col.z * pulse, 1)
+	end
+	gui.set_color(fill, col)
+	local gloss = n[p .. "_hp_gloss"]
+	gui.set_enabled(gloss, w >= 10)
+	gui.set_position(gloss, vmath.vector3(x + 3, y + 3, 0))
+	gui.set_size(gloss, vmath.vector3(math.max(4, w - 6), 4, 0))
+	for k = 1, 3 do
+		gui.set_position(n[p .. "_tick" .. k], vmath.vector3(x + BAR_W * k * 0.25, y, 0))
+	end
+	gui.set_position(n[p .. "_name"], vmath.vector3(f.x, y + 30, 0))
+	gui.set_color(n[p .. "_name"], is_player and C.gold or C.text)
+
+	-- stamina
+	local sy = y - 19
+	local sr = clamp((f.stamina or T.stamina.max) / T.stamina.max, 0, 1)
+	local tired = (f.exhausted or 0) > 0
+	gui.set_position(n[p .. "_stamina_bg"], vmath.vector3(x - 2, sy, 0))
+	local st = n[p .. "_stamina"]
+	gui.set_enabled(st, sr * (BAR_W - 4) >= 6)
+	gui.set_position(st, vmath.vector3(x, sy, 0))
+	gui.set_size(st, vmath.vector3(math.max(6, (BAR_W - 4) * sr), 6, 0))
+	local scol = tired and C.hp_bad or C.stamina
+	if not tired and sr < 0.25 then
+		local blink = 0.6 + 0.4 * math.sin(f.bar_t * 14)
+		scol = vmath.vector4(scol.x, scol.y, scol.z, blink)
+	end
+	gui.set_color(st, scol)
 end
 
 local function render(self)
@@ -1697,6 +1873,10 @@ local function render(self)
 		render_weapon(self.p2, n.p2_weapon)
 		fx.fighter(self.fx, 1, self.p1)
 		fx.fighter(self.fx, 2, self.p2)
+		if self.screen == "fight" then
+			render_bars(self, self.p1, "p1", self.mode ~= "pvp")
+			render_bars(self, self.p2, "p2", false)
+		end
 	end
 
 	gui.set_text(n.timer, string.format("%d", math.max(0, math.ceil(self.timer))))

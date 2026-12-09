@@ -30,7 +30,12 @@ node tools/check_glyphs.js --font assets/fonts/game_font.font --locales game/dat
 - Menu, campaign (6 segments × 5 fights), shop and saved progress.
 - Big PLAY button starts the next campaign fight in one click; fighter selection and shop are optional.
 - First fight shows a one-line onboarding hint; pause panel has resume, sound, language, restart, menu.
-- Campaign screen shows a 30-fight progress strip; PvP select has fighter face avatars.
+- Campaign map: a track with 30 fight dots, the segment opponent's face as each boss node,
+  gold fill up to the current fight (pulsing); shown on the campaign and result screens,
+  the fight just won pops. PvP select has fighter face avatars.
+- HP bars: rounded frame (gold for the player), green-yellow-red fill, gloss, quarter ticks,
+  a damage ghost that holds and drains, white flash and jolt on hit, low-HP pulse;
+  stamina bar in the same style.
 - Mouse/touch buttons in menus; on-screen JUMP / ATTACK and pause/mute in a fight.
 - Six arena palettes; eight fighters with shaded profile faces and two-segment arms.
 - Ten in-game languages: EN, RU, PT, TR, ES, DE, FR, IT, PL, ID.

@@ -62,6 +62,9 @@ images {
   image: "/assets/gen/scene/btn.png"
 }
 images {
+  image: "/assets/gen/scene/pill.png"
+}
+images {
   image: "/assets/gen/scene/round.png"
 }
 margin: 2
