@@ -55,4 +55,5 @@ return {
 	jump_btn = "ПРЫЖОК",
 	attack_btn = "АТАКА",
 	hint_fight = "P1: W прыжок / S вращение   P2: ВВЕРХ / ВНИЗ   BACKSPACE: меню",
+	pvp_keyboard = "PVP — ТОЛЬКО С КЛАВИАТУРОЙ",
 }

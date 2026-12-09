@@ -4,13 +4,19 @@
 
 local M = {}
 
-M.LANGS = { "en", "ru", "pt", "tr" }
+M.LANGS = { "en", "ru", "pt", "tr", "es", "de", "fr", "it", "pl", "id" }
 
 local locales = {
 	en = require("game.data.locales.en"),
 	ru = require("game.data.locales.ru"),
 	pt = require("game.data.locales.pt"),
 	tr = require("game.data.locales.tr"),
+	es = require("game.data.locales.es"),
+	de = require("game.data.locales.de"),
+	fr = require("game.data.locales.fr"),
+	it = require("game.data.locales.it"),
+	pl = require("game.data.locales.pl"),
+	id = require("game.data.locales.id"),
 }
 
 local current = "en"

@@ -274,7 +274,51 @@ function init(self)
 	self.p2_jump_buffer = 0
 	self.hit_flash = 0
 	self.paused = false
+	self.paused_by_focus = false
+	self.paused_by_ad = false
+	self.focus_lost = false
 	self.sound = true
+	self.is_mobile = false
+	if sys and sys.get_sys_info then
+		local ok, info = pcall(sys.get_sys_info)
+		if ok and type(info) == "table" then
+			local osname = info.system_name or ""
+			self.is_mobile = (osname == "Android" or osname == "iPhone OS" or osname == "iOS")
+		end
+	end
+	if not self.is_mobile and sys and sys.get_config_string then
+		local ok, v = pcall(sys.get_config_string, "duel.mobile", "")
+		if ok and v == "1" then self.is_mobile = true end
+	end
+	self.cast = false
+	if sys and sys.get_config_string then
+		local ok, v = pcall(sys.get_config_string, "duel.cast", "")
+		self.cast = ok and v == "1"
+	end
+
+	poki.set_pause_handler(function(paused)
+		if paused then
+			if self.screen == "fight" and not self.paused then
+				self.paused = true
+				self.paused_by_ad = true
+				self.status_text = ""
+			end
+		elseif self.paused_by_ad then
+			self.paused_by_ad = false
+			if not self.focus_lost then
+				self.paused = false
+			end
+		end
+	end)
+	if window and window.set_listener then
+		window.set_listener(function(_, event)
+			if event == window.WINDOW_EVENT_FOCUS_LOST or event == window.WINDOW_EVENT_ICONFIED then
+				msg.post("#", "focus_lost")
+			elseif event == window.WINDOW_EVENT_FOCUS_GAINED or event == window.WINDOW_EVENT_DEICONIFIED then
+				msg.post("#", "focus_gained")
+			end
+		end)
+	end
 	self.seed = 12345
 	self.rng = rng.new(self.seed)
 	self.progress = progress.load()
@@ -392,6 +436,8 @@ function init(self)
 
 	n.title = label(vmath.vector3(W * 0.5, H - 84, 0), i18n.t("title"), 1.9, C.gold)
 	n.subtitle = label(vmath.vector3(W * 0.5, H - 132, 0), i18n.t("subtitle"), 0.85, C.muted)
+	n.mobile_note = label(vmath.vector3(W * 0.5, 235, 0), "", 0.64, C.muted)
+	gui.set_enabled(n.mobile_note, false)
 	n.coins = label(vmath.vector3(24, H - 24, 0), "", 0.8, C.gold, gui.PIVOT_NW)
 	n.arena_name = label(vmath.vector3(W - 24, H - 24, 0), "", 0.8, C.muted, gui.PIVOT_NE)
 	n.score = label(vmath.vector3(W * 0.5, H - 172, 0), "", 0.85, C.muted)
@@ -456,6 +502,9 @@ function init(self)
 	gui.set_color(sel_start.border, C.gold)
 	gui.set_color(sel_start.label, C.bg)
 	make_button(self, "sel_back", 800, 165, 280, 52, i18n.t("back_btn"), function(s) show_screen(s, "menu") end)
+
+	make_button(self, "fight_pause", 80, H - 95, 100, 72, "II", function(s) toggle_pause(s) end)
+	make_button(self, "fight_mute", 190, H - 95, 100, 72, "M", function(s) toggle_mute(s) end)
 
 	n.touch_jump = box(vmath.vector3(170, 100, 0), vmath.vector3(280, 100, 0), C.btn, gui.PIVOT_CENTER)
 	n.touch_jump_label = label(vmath.vector3(170, 100, 0), i18n.t("jump_btn"), 1.2, C.btn_text)
@@ -535,6 +584,8 @@ function reset_round(self)
 	self.status_text = ""
 	self.round_end_t = 0
 	self.paused = false
+	self.paused_by_focus = false
+	self.paused_by_ad = false
 	update_names(self)
 end
 
@@ -592,9 +643,13 @@ function set_buttons(self, screen)
 			"sel_courier", "sel_security", "sel_trainer", "sel_uncle",
 			"sel_p1", "sel_p2", "sel_start", "sel_back",
 		},
+		fight = { "fight_pause", "fight_mute" },
 	}
 	local active = {}
 	for _, key in ipairs(map[screen] or {}) do active[key] = true end
+	if screen == "menu" and self.is_mobile then
+		active["menu_pvp"] = nil
+	end
 	if screen == "campaign" and self.progress and self.progress.completed then
 		active["camp_fight"] = nil
 	end
@@ -607,6 +662,16 @@ function set_buttons(self, screen)
 		gui.set_enabled(b.border, on)
 		gui.set_enabled(b.box, on)
 		gui.set_enabled(b.label, on)
+	end
+	if screen == "fight" then
+		for _, key in ipairs({ "fight_pause", "fight_mute" }) do
+			local b = self.buttons[key]
+			if b then
+				gui.set_color(b.box, C.btn)
+				gui.set_color(b.border, C.ground_line)
+				gui.set_color(b.label, C.btn_text)
+			end
+		end
 	end
 end
 
@@ -668,6 +733,47 @@ function show_screen(self, name)
 		end
 	end
 	if name == "fight" then self.status_text = "" end
+	if self.cast and name == "fight" then
+		local n = self.nodes
+		for _, key in ipairs({
+			"p1_hp_bg", "p1_hp", "p1_stamina_bg", "p1_stamina", "p1_name",
+			"p2_hp_bg", "p2_hp", "p2_stamina_bg", "p2_stamina", "p2_name",
+			"timer", "score", "arena_name", "hint", "coins", "title", "subtitle",
+			"mobile_note", "status", "touch_jump", "touch_jump_label", "touch_attack", "touch_attack_label",
+		}) do
+			if n[key] then gui.set_enabled(n[key], false) end
+		end
+		for _, key in ipairs({ "fight_pause", "fight_mute" }) do
+			local b = self.buttons[key]
+			if b then
+				b.enabled = false
+				gui.set_enabled(b.border, false)
+				gui.set_enabled(b.box, false)
+				gui.set_enabled(b.label, false)
+			end
+		end
+	end
+end
+
+function toggle_pause(self)
+	if self.screen ~= "fight" then return end
+	self.paused_by_focus = false
+	self.paused = not self.paused
+	self.status_text = self.paused and i18n.t("paused") or ""
+	if self.paused then
+		poki.gameplay_stop()
+	else
+		poki.gameplay_start()
+	end
+end
+
+function toggle_mute(self)
+	self.sound = not self.sound
+	audio.set_enabled(self.sound)
+	local b = self.buttons.fight_mute
+	if b then
+		gui.set_color(b.label, self.sound and C.btn_text or C.muted)
+	end
 end
 
 function start_pvp(self)
@@ -897,6 +1003,8 @@ local function refresh_labels(self)
 			b[key].text = text
 		end
 	end
+	gui.set_text(self.nodes.title, i18n.t("title"))
+	gui.set_text(self.nodes.subtitle, i18n.t("subtitle"))
 	set("menu_play", i18n.t("quick_fight"))
 	set("menu_campaign", i18n.t("menu_campaign"))
 	set("menu_pvp", i18n.t("menu_pvp"))
@@ -905,6 +1013,8 @@ local function refresh_labels(self)
 	set("camp_fighter", i18n.t("select_fighter"))
 	set("camp_back", i18n.t("back_btn"))
 	set("sel_start", i18n.t("fight_btn"))
+	set("sel_p1", i18n.t("p1"))
+	set("sel_p2", i18n.t("p2"))
 	set("sel_back", i18n.t("back_btn"))
 	set("result_next", i18n.t("next_btn"))
 	set("result_double", i18n.t("ad_double"))
@@ -924,6 +1034,10 @@ function update_screen_text(self)
 	local n = self.nodes
 	local p = self.progress
 	local s = self.screen
+	gui.set_enabled(n.mobile_note, self.is_mobile and s == "menu")
+	if self.is_mobile and s == "menu" then
+		gui.set_text(n.mobile_note, i18n.t("pvp_keyboard"))
+	end
 	local lang = i18n.get_language()
 	if self.labels_lang ~= lang then
 		refresh_labels(self)
@@ -1466,11 +1580,14 @@ end
 function on_input(self, action_id, action)
 	if poki.paused then return true end
 
-	if self.screen ~= "fight" and (action_id == hash("click") or action_id == hash("touch_multi")) then
-		if action.pressed then
-			local b = button_at(self, action.x, action.y)
-			if b then b.cb(self) end
+	if (action_id == hash("click") or action_id == hash("touch_multi")) and action.pressed then
+		local b = button_at(self, action.x, action.y)
+		if b then
+			b.cb(self)
+			return true
 		end
+	end
+	if self.screen ~= "fight" and (action_id == hash("click") or action_id == hash("touch_multi")) then
 		return true
 	end
 
@@ -1517,6 +1634,7 @@ function on_input(self, action_id, action)
 	end
 
 	if action_id == hash("touch_multi") then
+		if self.paused then return true end
 		if action.pressed then
 			ensure_started(self)
 			local w = select(1, window.get_size())
@@ -1547,17 +1665,14 @@ function on_input(self, action_id, action)
 
 	if action_id == hash("pause") then
 		if action.pressed then
-			self.paused = not self.paused
-			self.status_text = self.paused and i18n.t("paused") or ""
-			if self.paused then poki.gameplay_stop() else poki.gameplay_start() end
+			toggle_pause(self)
 		end
 		return true
 	end
 
 	if action_id == hash("mute") then
 		if action.pressed then
-			self.sound = not self.sound
-			audio.set_enabled(self.sound)
+			toggle_mute(self)
 		end
 		return true
 	end
@@ -1603,5 +1718,21 @@ end
 function on_message(self, message_id, message, sender)
 	if message_id == hash("reset") then
 		reset(self)
+	elseif message_id == hash("focus_lost") then
+		self.focus_lost = true
+		if self.screen == "fight" and not self.paused then
+			self.paused = true
+			self.paused_by_focus = true
+			self.status_text = i18n.t("paused")
+			poki.gameplay_stop()
+		end
+	elseif message_id == hash("focus_gained") then
+		self.focus_lost = false
+		if self.paused_by_focus and self.screen == "fight" and not poki.paused then
+			self.paused_by_focus = false
+			self.paused = false
+			self.status_text = ""
+			poki.gameplay_start()
+		end
 	end
 end

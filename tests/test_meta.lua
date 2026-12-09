@@ -27,4 +27,22 @@ if economy.can_buy_skin(p, "blue") then error("owned skin buyable") end
 if not economy.ensure_owned(p, "blue") then error("select blue") end
 eq(p.skin, "blue", "selected skin")
 
+-- save round-trip through the platform save layer (in-memory sys mock)
+local files = {}
+_G.sys = {
+	get_save_file = function(app, file) return app .. "/" .. file end,
+	save = function(path, tbl) files[path] = tbl; return true end,
+	load = function(path) return files[path] end,
+	delete = function(path) files[path] = nil end,
+}
+p.coins = 321
+p.segment = 2
+progress.save(p)
+local loaded = progress.load()
+eq(loaded.coins, 321, "saved coins")
+eq(loaded.segment, 2, "saved segment")
+eq(loaded.skin, "blue", "saved skin")
+eq(loaded.hp_level, 1, "saved hp")
+_G.sys = nil
+
 print("test_meta: OK")

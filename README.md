@@ -19,14 +19,17 @@ powershell -File tools/smoke.ps1 -Poki -Steps "wait:5;shot:boot"
 powershell -File tools/package.ps1            # dist/dumpster-brawl-web.zip
 node tools/gen_sprites.js --preview captures/sprites   # weapons, body, props
 node tools/gen_faces.js --preview captures/sprites   # profile faces
+node tools/font_chars.js                                # rebuild .font extras
+node tools/check_glyphs.js --font assets/fonts/game_font.font --locales game/data/locales --strict
 ```
 
 ## Current state (phase 1)
 
 - Menu, campaign (6 segments × 5 fights), shop and saved progress.
 - Big PLAY button starts the next campaign fight in one click; fighter selection and shop are optional.
-- Mouse/touch buttons in menus; on-screen JUMP / ATTACK in a fight.
+- Mouse/touch buttons in menus; on-screen JUMP / ATTACK and pause/mute in a fight.
 - Six arena palettes; eight fighters with shaded profile faces and two-segment arms.
+- Ten in-game languages: EN, RU, PT, TR, ES, DE, FR, IT, PL, ID.
 - Jump in the lean direction, spinning attack, damage, knockback, topple, KO.
 - Spin drains stamina; at zero the fighter is exhausted and cannot deal damage for a second.
 - Campaign AI approaches, jumps and spins; local PvP first to 5.
@@ -63,7 +66,8 @@ hand; change the generator and rerun. `tools/gen_faces.js` does the profile face
 
 - P1: `W` jump, hold `S` to spin the arm.
 - P2: `↑` jump, hold `↓` to spin the arm.
-- `R` rematch, `Esc` pause, `M` mute.
+- `R` rematch, `Esc` pause, `M` mute. On touch, pause and mute are the top-left buttons.
+- Local PvP needs a keyboard; on phones the PvP button is hidden with a note.
 
 ## Layout
 

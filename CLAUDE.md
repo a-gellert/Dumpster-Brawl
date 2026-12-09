@@ -14,7 +14,12 @@
 powershell -File tools/build.ps1
 powershell -File tools/test.ps1
 powershell -File tools/smoke.ps1 -Steps "wait:5;shot:boot" -Size 1600x900
+node tools/font_chars.js
+node tools/check_glyphs.js --font assets/fonts/game_font.font --locales game/data/locales --strict
 ```
+
+Локали: 10 языков, ключи должны совпадать с `en.lua` (`tests/test_locales.lua`).
+После правок строк — `node tools/font_chars.js` и проверка глифов.
 
 ## Rules
 

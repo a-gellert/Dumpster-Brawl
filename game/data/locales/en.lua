@@ -55,4 +55,5 @@ return {
 	jump_btn = "JUMP",
 	attack_btn = "ATTACK",
 	hint_fight = "P1: W jump / S spin   P2: UP / DOWN   BACKSPACE: menu",
+	pvp_keyboard = "PVP NEEDS A KEYBOARD",
 }
