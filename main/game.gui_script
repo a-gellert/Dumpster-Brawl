@@ -46,6 +46,11 @@ local C = {
 	btn_text = vmath.vector4(0.96, 0.93, 0.86, 1),
 	white = vmath.vector4(1, 1, 1, 1),
 	outline = vmath.vector4(0.06, 0.05, 0.08, 1),
+	btn_shadow = vmath.vector4(0.0, 0.0, 0.02, 0.45),
+	gold_edge = vmath.vector4(0.80, 0.52, 0.14, 1),
+	panel = vmath.vector4(0.04, 0.03, 0.07, 0.55),
+	text_outline = vmath.vector4(0.05, 0.04, 0.08, 0.9),
+	text_shadow = vmath.vector4(0.0, 0.0, 0.0, 0.45),
 }
 
 local function clamp(v, lo, hi)
@@ -86,26 +91,60 @@ local function label(pos, text, scale, color, pivot)	local n = gui.new_text_node
 	gui.set_font(n, "main")
 	gui.set_pivot(n, pivot or gui.PIVOT_CENTER)
 	gui.set_color(n, color or C.text)
+	gui.set_outline(n, C.text_outline)
+	gui.set_shadow(n, C.text_shadow)
 	gui.set_scale(n, vmath.vector3(scale or 1, scale or 1, 1))
 	return n
 end
 
+-- Rounded 9-slice skin from scene.atlas: "btn" (bevelled) or "round" (flat).
+local function skin(n, frame)
+	gui.set_texture(n, "scene")
+	gui.play_flipbook(n, frame)
+	gui.set_slice9(n, vmath.vector4(20, 20, 20, 20))
+	return n
+end
+
+local function set_button_visible(b, on)
+	gui.set_enabled(b.shadow, on)
+	gui.set_enabled(b.border, on)
+	gui.set_enabled(b.box, on)
+	gui.set_enabled(b.label, on)
+	if b.avatar then gui.set_enabled(b.avatar, on) end
+end
+
+-- Primary action: gold button with dark text (no dark outline, it would smear the glyphs).
+local function make_gold(b)
+	gui.set_color(b.box, C.gold)
+	gui.set_color(b.border, C.gold_edge)
+	gui.set_color(b.label, C.bg)
+	gui.set_outline(b.label, vmath.vector4(0, 0, 0, 0))
+	gui.set_shadow(b.label, vmath.vector4(1, 0.95, 0.75, 0.3))
+end
+
+local function style_button(b, gold)
+	if gold then return make_gold(b) end
+	gui.set_color(b.box, C.btn)
+	gui.set_color(b.border, C.ground_line)
+	gui.set_color(b.label, C.btn_text)
+	gui.set_outline(b.label, C.text_outline)
+	gui.set_shadow(b.label, C.text_shadow)
+end
+
 local function make_button(self, key, x, y, w, h, text, cb, avatar)
-	local border = box(vmath.vector3(x, y, 0), vmath.vector3(w + 10, h + 10, 0), C.ground_line, gui.PIVOT_CENTER)
-	local box_node = box(vmath.vector3(x, y, 0), vmath.vector3(w, h, 0), C.btn, gui.PIVOT_CENTER)
+	local shadow = skin(box(vmath.vector3(x, y - 7, 0), vmath.vector3(w + 12, h + 12, 0), C.btn_shadow, gui.PIVOT_CENTER), "round")
+	local border = skin(box(vmath.vector3(x, y, 0), vmath.vector3(w + 10, h + 10, 0), C.ground_line, gui.PIVOT_CENTER), "round")
+	local box_node = skin(box(vmath.vector3(x, y, 0), vmath.vector3(w, h, 0), C.btn, gui.PIVOT_CENTER), "btn")
 	local avatar_node = nil
 	if avatar then
 		avatar_node = sprite(vmath.vector3(x - w * 0.5 + 40, y, 0), vmath.vector3(48, 48, 0), "heads", "face_" .. avatar, gui.PIVOT_CENTER)
 	end
 	local label_node = label(vmath.vector3(x + (avatar and 40 or 0), y, 0), text, avatar and 0.78 or 1.0, C.btn_text)
 	self.buttons[key] = {
-		box = box_node, border = border, label = label_node, avatar = avatar_node,
+		box = box_node, border = border, shadow = shadow, label = label_node, avatar = avatar_node,
 		cb = cb, enabled = false, text = text,
 	}
-	gui.set_enabled(border, false)
-	gui.set_enabled(box_node, false)
-	gui.set_enabled(label_node, false)
-	if avatar_node then gui.set_enabled(avatar_node, false) end
+	set_button_visible(self.buttons[key], false)
 	return self.buttons[key]
 end
 
@@ -471,25 +510,22 @@ function init(self)
 	end
 	self.impact_i = 1
 
+	n.menu_panel = skin(box(vmath.vector3(W * 0.5, H * 0.5, 0), vmath.vector3(10, 10, 0), C.panel, gui.PIVOT_CENTER), "round")
+	gui.set_enabled(n.menu_panel, false)
+
 	local play = make_button(self, "menu_play", 800, 600, 520, 84, i18n.t("quick_fight"), function(s) quick_play(s) end)
-	gui.set_color(play.box, C.gold)
-	gui.set_color(play.border, C.gold)
-	gui.set_color(play.label, C.bg)
+	make_gold(play)
 	make_button(self, "menu_campaign", 800, 480, 460, 64, i18n.t("campaign"), function(s) show_screen(s, "campaign") end)
 	make_button(self, "menu_pvp", 800, 390, 460, 64, i18n.t("menu_pvp"), function(s) open_select(s, "pvp") end)
 	make_button(self, "menu_shop", 800, 300, 320, 52, i18n.t("shop"), function(s) show_screen(s, "shop") end)
 
 	local camp_fight = make_button(self, "camp_fight", 800, 420, 520, 80, i18n.t("fight_btn"), function(s) start_campaign_fight(s) end)
-	gui.set_color(camp_fight.box, C.gold)
-	gui.set_color(camp_fight.border, C.gold)
-	gui.set_color(camp_fight.label, C.bg)
+	make_gold(camp_fight)
 	make_button(self, "camp_fighter", 800, 305, 440, 58, i18n.t("select_fighter"), function(s) open_select(s, "campaign") end)
 	make_button(self, "camp_back", 800, 215, 320, 52, i18n.t("back_btn"), function(s) show_screen(s, "menu") end)
 
 	local result_next = make_button(self, "result_next", 800, 380, 460, 70, i18n.t("next_btn"), function(s) result_confirm(s) end)
-	gui.set_color(result_next.box, C.gold)
-	gui.set_color(result_next.border, C.gold)
-	gui.set_color(result_next.label, C.bg)
+	make_gold(result_next)
 	make_button(self, "result_double", 800, 470, 460, 70, i18n.t("ad_double"), function(s) double_reward(s) end)
 	make_button(self, "result_menu", 800, 290, 460, 70, i18n.t("menu_btn"), function(s) show_screen(s, "menu") end)
 
@@ -515,9 +551,7 @@ function init(self)
 	make_button(self, "sel_p2", 1040, 650, 220, 60, i18n.t("p2"), function(s) set_select_side(s, "p2") end)
 	make_button(self, "sel_start", 800, 265, 420, 76, i18n.t("fight_btn"), function(s) start_selected(s) end)
 	local sel_start = self.buttons.sel_start
-	gui.set_color(sel_start.box, C.gold)
-	gui.set_color(sel_start.border, C.gold)
-	gui.set_color(sel_start.label, C.bg)
+	make_gold(sel_start)
 	make_button(self, "sel_back", 800, 165, 280, 52, i18n.t("back_btn"), function(s) show_screen(s, "menu") end)
 
 	self.progress_boxes = {}
@@ -539,17 +573,16 @@ function init(self)
 	make_button(self, "fight_mute", 190, H - 95, 100, 72, "M", function(s) toggle_mute(s) end)
 
 	local pause_resume = make_button(self, "pause_resume", 800, 480, 420, 64, i18n.t("continue"), function(s) toggle_pause(s) end)
-	gui.set_color(pause_resume.box, C.gold)
-	gui.set_color(pause_resume.border, C.gold)
-	gui.set_color(pause_resume.label, C.bg)
+	make_gold(pause_resume)
 	make_button(self, "pause_sound", 800, 390, 420, 60, i18n.t("sound_on"), function(s) toggle_mute(s) end)
 	make_button(self, "pause_lang", 800, 300, 420, 60, i18n.t("language") .. ": " .. i18n.get_language():upper(), function(s) cycle_language(s) end)
 	make_button(self, "pause_restart", 800, 210, 420, 56, i18n.t("retry_btn"), function(s) pause_restart(s) end)
 	make_button(self, "pause_menu", 800, 130, 420, 56, i18n.t("menu_btn"), function(s) pause_menu(s) end)
 
-	n.touch_jump = box(vmath.vector3(170, 100, 0), vmath.vector3(280, 100, 0), C.btn, gui.PIVOT_CENTER)
+	local touch_color = vmath.vector4(C.btn.x, C.btn.y, C.btn.z, 0.82)
+	n.touch_jump = skin(box(vmath.vector3(170, 100, 0), vmath.vector3(280, 100, 0), touch_color, gui.PIVOT_CENTER), "btn")
 	n.touch_jump_label = label(vmath.vector3(170, 100, 0), i18n.t("jump_btn"), 1.2, C.btn_text)
-	n.touch_attack = box(vmath.vector3(1430, 100, 0), vmath.vector3(280, 100, 0), C.btn, gui.PIVOT_CENTER)
+	n.touch_attack = skin(box(vmath.vector3(1430, 100, 0), vmath.vector3(280, 100, 0), touch_color, gui.PIVOT_CENTER), "btn")
 	n.touch_attack_label = label(vmath.vector3(1430, 100, 0), i18n.t("attack_btn"), 1.2, C.btn_text)
 	gui.set_enabled(n.touch_jump, false)
 	gui.set_enabled(n.touch_jump_label, false)
@@ -699,13 +732,28 @@ function set_buttons(self, screen)
 	if screen == "select" and self.select_mode == "campaign" then
 		active["sel_p2"] = nil
 	end
+	-- panel behind the menu buttons, sized to the active set
+	local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
 	for key, b in pairs(self.buttons) do
 		local on = active[key] == true
 		b.enabled = on
-		gui.set_enabled(b.border, on)
-		gui.set_enabled(b.box, on)
-		gui.set_enabled(b.label, on)
-		if b.avatar then gui.set_enabled(b.avatar, on) end
+		set_button_visible(b, on)
+		if on and screen ~= "fight" then
+			local p, s = gui.get_position(b.border), gui.get_size(b.border)
+			x0, x1 = math.min(x0, p.x - s.x * 0.5), math.max(x1, p.x + s.x * 0.5)
+			y0, y1 = math.min(y0, p.y - s.y * 0.5 - 8), math.max(y1, p.y + s.y * 0.5)
+		end
+	end
+	local panel = self.nodes.menu_panel
+	if panel then
+		local on = x0 < x1
+		gui.set_enabled(panel, on)
+		if on then
+			local pad, pad_top = 34, 16
+			y0, y1 = y0 - pad, y1 + pad_top
+			gui.set_position(panel, vmath.vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, 0))
+			gui.set_size(panel, vmath.vector3(x1 - x0 + pad * 2, y1 - y0, 0))
+		end
 	end
 	if screen == "fight" then
 		for _, key in ipairs({ "fight_pause", "fight_mute" }) do
@@ -796,9 +844,7 @@ function show_screen(self, name)
 			local b = self.buttons[key]
 			if b then
 				b.enabled = false
-				gui.set_enabled(b.border, false)
-				gui.set_enabled(b.box, false)
-				gui.set_enabled(b.label, false)
+				set_button_visible(b, false)
 			end
 		end
 	end
@@ -909,23 +955,10 @@ end
 function refresh_select_buttons(self)
 	for id in pairs(fighters_db) do
 		local b = self.buttons["sel_" .. id]
-		if b then
-			local on = self.sel[self.select_side] == id
-			gui.set_color(b.box, on and C.gold or C.btn)
-			gui.set_color(b.border, on and C.gold or C.ground_line)
-			gui.set_color(b.label, on and C.bg or C.btn_text)
-		end
+		if b then style_button(b, self.sel[self.select_side] == id) end
 	end
-	if self.buttons.sel_p1 then
-		gui.set_color(self.buttons.sel_p1.box, self.select_side == "p1" and C.gold or C.btn)
-		gui.set_color(self.buttons.sel_p1.border, self.select_side == "p1" and C.gold or C.ground_line)
-		gui.set_color(self.buttons.sel_p1.label, self.select_side == "p1" and C.bg or C.btn_text)
-	end
-	if self.buttons.sel_p2 then
-		gui.set_color(self.buttons.sel_p2.box, self.select_side == "p2" and C.gold or C.btn)
-		gui.set_color(self.buttons.sel_p2.border, self.select_side == "p2" and C.gold or C.ground_line)
-		gui.set_color(self.buttons.sel_p2.label, self.select_side == "p2" and C.bg or C.btn_text)
-	end
+	if self.buttons.sel_p1 then style_button(self.buttons.sel_p1, self.select_side == "p1") end
+	if self.buttons.sel_p2 then style_button(self.buttons.sel_p2, self.select_side == "p2") end
 end
 
 function start_selected(self)
@@ -1259,9 +1292,7 @@ function update_screen_text(self)
 		local b = self.buttons.result_double
 		local on = (self.last_result == "win") and not self.reward_doubled and not self.campaign_done
 		b.enabled = on
-		gui.set_enabled(b.border, on)
-		gui.set_enabled(b.box, on)
-		gui.set_enabled(b.label, on)
+		set_button_visible(b, on)
 	end
 end
 

@@ -19,6 +19,8 @@ powershell -File tools/smoke.ps1 -Poki -Steps "wait:5;shot:boot"
 powershell -File tools/package.ps1            # dist/dumpster-brawl-web.zip
 node tools/gen_sprites.js --preview captures/sprites   # weapons, body, props
 node tools/gen_faces.js --preview captures/sprites   # profile faces
+node tools/gen_scene.js --preview captures/scene      # arena backdrop + UI skins (scene.atlas)
+powershell -File tools/smoke.ps1 -Size 1600x900 -Cfg "duel.arena=beach" -Steps "wait:5;click:800,300;wait:3;shot:beach"
 node tools/font_chars.js                                # rebuild .font extras
 node tools/check_glyphs.js --font assets/fonts/game_font.font --locales game/data/locales --strict
 ```
@@ -40,6 +42,10 @@ node tools/check_glyphs.js --font assets/fonts/game_font.font --locales game/dat
 - Twelve weapons with sprites, drops, durability and pickup.
 - Destructible bench, big prop and tree crown; debris and restore each round.
 - Living background: drifting clouds, dust motes, swaying tree, breathing fog.
+- Layered backdrops per arena (`game/view/scene.lua`): night city with lit windows, moon and
+  stars, street lamps with light cones, sunset sea, tiled kitchen and office walls with a
+  window; textured ground, grass, plank floors; soft contact shadows under fighters.
+- Rounded bevelled buttons with drop shadows, a panel behind menu buttons, outlined text.
 - Coins, 5 HP upgrades, 3 skins, save/load progress.
 
 ## Sprite generation
@@ -48,6 +54,9 @@ All art is procedural and deterministic: `tools/gen_sprites.js` writes weapons, 
 fighter body, cloud, tree crown, wood and metal textures, then rebuilds
 `assets/atlas/weapons.atlas`, `body.atlas` and `props.atlas`. Generated PNGs are not edited by
 hand; change the generator and rerun. `tools/gen_faces.js` does the profile faces.
+`tools/gen_scene.js` writes the tintable scene and UI textures into `scene.atlas`; the city
+layout comes from `game/core/scenery.lua` (seeded per arena) and colours from
+`arenas_db[id].scene`.
 
 ## Menus
 

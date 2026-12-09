@@ -144,7 +144,7 @@ function M.create_front(S)
 	-- ring-out edges: pond on the left, road on the right
 	S.pond = box(0, 0, 100, GROUND + 4)
 	S.pond_deep = tex(0, 0, 100, GROUND + 4, "grad")
-	S.pond_wave = tex(50, GROUND - 6, 112, 24, "wave", gui.PIVOT_CENTER)
+	S.pond_wave = tex(50, GROUND - 6, 92, 22, "wave", gui.PIVOT_CENTER)
 	S.pond_lip = box(0, GROUND + 2, 100, 4)
 	S.road = box(W - 100, 0, 100, GROUND + 4)
 	S.road_curb = box(W - 100, 0, 12, GROUND + 10)
@@ -167,18 +167,23 @@ local function apply_city(S, id, s)
 		show_all(S[layer].roof, false)
 		show_all(S[layer].win, false)
 	end
+	-- the layout overshoots the screen edges; clip so nothing leaks into letterbox bars
 	for _, b in ipairs(layout.buildings) do
 		local P = S[b.layer]
 		local u = used[b.layer]
 		u.b = u.b + 1
 		local color = v4(s[b.layer])
 		local n = P.b[u.b]
-		show(n, true)
-		gui.set_position(n, vmath.vector3(b.x, GROUND - 4, 0))
-		gui.set_size(n, vmath.vector3(b.w, b.h + 4, 0))
+		local x0, x1 = math.max(0, b.x), math.min(W, b.x + b.w)
+		show(n, x1 > x0)
+		gui.set_position(n, vmath.vector3(x0, GROUND - 4, 0))
+		gui.set_size(n, vmath.vector3(math.max(0, x1 - x0), b.h + 4, 0))
 		gui.set_color(n, color)
 		local roof = P.roof[u.b]
-		if b.roof == "antenna" then
+		local roof_x = b.roof == "antenna" and b.x + b.w * 0.68 or b.x + b.w * 0.22
+		if roof_x < 0 or roof_x + b.w * 0.42 > W then
+			-- roof would cross the screen edge: skip it
+		elseif b.roof == "antenna" then
 			show(roof, true)
 			gui.set_position(roof, vmath.vector3(b.x + b.w * 0.68, GROUND + b.h, 0))
 			gui.set_size(roof, vmath.vector3(4, 46, 0))
@@ -195,7 +200,7 @@ local function apply_city(S, id, s)
 		local u = used[w.layer]
 		u.w = u.w + 1
 		local n = P.win[u.w]
-		show(n, true)
+		show(n, w.x >= 0 and w.x + w.w <= W)
 		gui.set_position(n, vmath.vector3(w.x, GROUND + w.y, 0))
 		gui.set_size(n, vmath.vector3(w.w, w.h, 0))
 		local k = (w.layer == "far" and 0.55 or 0.85) * w.tone
@@ -415,7 +420,7 @@ function M.update(S, dt)
 		end
 		gui.set_size(S.glare, vmath.vector3(170 + math.sin(t * 0.9) * 14, 150, 0))
 	end
-	gui.set_position(S.pond_wave, vmath.vector3(50 + math.sin(t * 0.8) * 8, GROUND - 6 + math.sin(t * 1.6) * 1.5, 0))
+	gui.set_position(S.pond_wave, vmath.vector3(50 + math.sin(t * 0.8) * 3, GROUND - 6 + math.sin(t * 1.6) * 1.5, 0))
 	if S.scene and S.scene.lamps then
 		for i, L in ipairs(S.lamps) do
 			if L.x then
