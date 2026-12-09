@@ -89,14 +89,22 @@ local function label(pos, text, scale, color, pivot)	local n = gui.new_text_node
 	return n
 end
 
-local function make_button(self, key, x, y, w, h, text, cb)
+local function make_button(self, key, x, y, w, h, text, cb, avatar)
 	local border = box(vmath.vector3(x, y, 0), vmath.vector3(w + 10, h + 10, 0), C.ground_line, gui.PIVOT_CENTER)
 	local box_node = box(vmath.vector3(x, y, 0), vmath.vector3(w, h, 0), C.btn, gui.PIVOT_CENTER)
-	local label_node = label(vmath.vector3(x, y, 0), text, 1.0, C.btn_text)
-	self.buttons[key] = { box = box_node, border = border, label = label_node, cb = cb, enabled = false, text = text }
+	local avatar_node = nil
+	if avatar then
+		avatar_node = sprite(vmath.vector3(x - w * 0.5 + 40, y, 0), vmath.vector3(48, 48, 0), "heads", "face_" .. avatar, gui.PIVOT_CENTER)
+	end
+	local label_node = label(vmath.vector3(x + (avatar and 40 or 0), y, 0), text, avatar and 0.78 or 1.0, C.btn_text)
+	self.buttons[key] = {
+		box = box_node, border = border, label = label_node, avatar = avatar_node,
+		cb = cb, enabled = false, text = text,
+	}
 	gui.set_enabled(border, false)
 	gui.set_enabled(box_node, false)
 	gui.set_enabled(label_node, false)
+	if avatar_node then gui.set_enabled(avatar_node, false) end
 	return self.buttons[key]
 end
 
@@ -277,6 +285,7 @@ function init(self)
 	self.paused_by_focus = false
 	self.paused_by_ad = false
 	self.focus_lost = false
+	self.tutorial_t = 0
 	self.sound = true
 	self.is_mobile = false
 	if sys and sys.get_sys_info then
@@ -433,9 +442,13 @@ function init(self)
 	gui.set_enabled(n.p2_stamina_bg, false)
 	gui.set_enabled(n.p2_stamina, false)
 	n.p2_name = label(vmath.vector3(0, 0, 0), i18n.t("bot"), 0.8, C.text)
+	n.pause_dim = box(vmath.vector3(0, 0, 0), vmath.vector3(W, H, 0), vmath.vector4(0.02, 0.02, 0.03, 0.62), gui.PIVOT_SW)
+	gui.set_enabled(n.pause_dim, false)
 
 	n.title = label(vmath.vector3(W * 0.5, H - 84, 0), i18n.t("title"), 1.9, C.gold)
 	n.subtitle = label(vmath.vector3(W * 0.5, H - 132, 0), i18n.t("subtitle"), 0.85, C.muted)
+	n.tutorial = label(vmath.vector3(W * 0.5, 690, 0), "", 0.72, C.muted)
+	gui.set_enabled(n.tutorial, false)
 	n.mobile_note = label(vmath.vector3(W * 0.5, 235, 0), "", 0.64, C.muted)
 	gui.set_enabled(n.mobile_note, false)
 	n.coins = label(vmath.vector3(24, H - 24, 0), "", 0.8, C.gold, gui.PIVOT_NW)
@@ -492,7 +505,7 @@ function init(self)
 		local col = (i - 1) % 4
 		local row = math.floor((i - 1) / 4)
 		make_button(self, "sel_" .. id, 410 + col * 260, 520 - row * 120, 230, 70,
-			fighters_db[id].name, function(s) choose_fighter(s, id) end)
+			fighters_db[id].name, function(s) choose_fighter(s, id) end, id)
 	end
 	make_button(self, "sel_p1", 560, 650, 220, 60, i18n.t("p1"), function(s) set_select_side(s, "p1") end)
 	make_button(self, "sel_p2", 1040, 650, 220, 60, i18n.t("p2"), function(s) set_select_side(s, "p2") end)
@@ -503,8 +516,32 @@ function init(self)
 	gui.set_color(sel_start.label, C.bg)
 	make_button(self, "sel_back", 800, 165, 280, 52, i18n.t("back_btn"), function(s) show_screen(s, "menu") end)
 
+	self.progress_boxes = {}
+	local group_w = 5 * 24 + 4 * 6
+	local total_w = 6 * group_w + 5 * 22
+	local x0 = (W - total_w) * 0.5
+	for seg = 1, #campaign_db.segments do
+		for fight = 1, campaign_db.fights_per_segment do
+			local idx = (seg - 1) * campaign_db.fights_per_segment + fight
+			local x = x0 + (seg - 1) * (group_w + 22) + (fight - 1) * 30 + 12
+			local h = fight == campaign_db.fights_per_segment and 18 or 14
+			local node = box(vmath.vector3(x, 560, 0), vmath.vector3(24, h, 0), C.btn, gui.PIVOT_CENTER)
+			gui.set_enabled(node, false)
+			self.progress_boxes[idx] = node
+		end
+	end
+
 	make_button(self, "fight_pause", 80, H - 95, 100, 72, "II", function(s) toggle_pause(s) end)
 	make_button(self, "fight_mute", 190, H - 95, 100, 72, "M", function(s) toggle_mute(s) end)
+
+	local pause_resume = make_button(self, "pause_resume", 800, 480, 420, 64, i18n.t("continue"), function(s) toggle_pause(s) end)
+	gui.set_color(pause_resume.box, C.gold)
+	gui.set_color(pause_resume.border, C.gold)
+	gui.set_color(pause_resume.label, C.bg)
+	make_button(self, "pause_sound", 800, 390, 420, 60, i18n.t("sound_on"), function(s) toggle_mute(s) end)
+	make_button(self, "pause_lang", 800, 300, 420, 60, i18n.t("language") .. ": " .. i18n.get_language():upper(), function(s) cycle_language(s) end)
+	make_button(self, "pause_restart", 800, 210, 420, 56, i18n.t("retry_btn"), function(s) pause_restart(s) end)
+	make_button(self, "pause_menu", 800, 130, 420, 56, i18n.t("menu_btn"), function(s) pause_menu(s) end)
 
 	n.touch_jump = box(vmath.vector3(170, 100, 0), vmath.vector3(280, 100, 0), C.btn, gui.PIVOT_CENTER)
 	n.touch_jump_label = label(vmath.vector3(170, 100, 0), i18n.t("jump_btn"), 1.2, C.btn_text)
@@ -579,6 +616,7 @@ function reset_round(self)
 	self.phase = "fight"
 	self.result = nil
 	self.hit_flash = 0
+	audio.reset_ladder()
 	self.p1_jump_buffer = 0
 	self.p2_jump_buffer = 0
 	self.status_text = ""
@@ -644,6 +682,7 @@ function set_buttons(self, screen)
 			"sel_p1", "sel_p2", "sel_start", "sel_back",
 		},
 		fight = { "fight_pause", "fight_mute" },
+		pause = { "pause_resume", "pause_sound", "pause_lang", "pause_restart", "pause_menu" },
 	}
 	local active = {}
 	for _, key in ipairs(map[screen] or {}) do active[key] = true end
@@ -662,6 +701,7 @@ function set_buttons(self, screen)
 		gui.set_enabled(b.border, on)
 		gui.set_enabled(b.box, on)
 		gui.set_enabled(b.label, on)
+		if b.avatar then gui.set_enabled(b.avatar, on) end
 	end
 	if screen == "fight" then
 		for _, key in ipairs({ "fight_pause", "fight_mute" }) do
@@ -721,6 +761,7 @@ end
 
 function show_screen(self, name)
 	self.screen = name
+	if self.nodes.pause_dim then gui.set_enabled(self.nodes.pause_dim, false) end
 	local fighting = (name == "fight" or name == "result")
 	set_fight_visible(self, fighting)
 	set_buttons(self, name)
@@ -733,6 +774,10 @@ function show_screen(self, name)
 		end
 	end
 	if name == "fight" then self.status_text = "" end
+	if name == "fight" then
+		self.tutorial_t = ((self.progress and self.progress.wins or 0) == 0 and not self.cast) and 6 or 0
+		if self.nodes.tutorial then gui.set_text(self.nodes.tutorial, i18n.t("tutorial")) end
+	end
 	if self.cast and name == "fight" then
 		local n = self.nodes
 		for _, key in ipairs({
@@ -762,9 +807,14 @@ function toggle_pause(self)
 	self.status_text = self.paused and i18n.t("paused") or ""
 	if self.paused then
 		poki.gameplay_stop()
+		set_buttons(self, "pause")
+		set_touch_visible(self, false)
 	else
 		poki.gameplay_start()
+		set_buttons(self, "fight")
+		set_touch_visible(self, true)
 	end
+	gui.set_enabled(self.nodes.pause_dim, self.paused)
 end
 
 function toggle_mute(self)
@@ -774,6 +824,35 @@ function toggle_mute(self)
 	if b then
 		gui.set_color(b.label, self.sound and C.btn_text or C.muted)
 	end
+	local ps = self.buttons.pause_sound
+	if ps then
+		gui.set_text(ps.label, self.sound and i18n.t("sound_on") or i18n.t("sound_off"))
+	end
+end
+
+function cycle_language(self)
+	local langs = i18n.LANGS
+	local current = i18n.get_language()
+	local index = 1
+	for i, code in ipairs(langs) do
+		if code == current then index = i end
+	end
+	i18n.set_language(langs[index % #langs + 1])
+	self.labels_lang = nil
+	if self.paused then self.status_text = i18n.t("paused") end
+end
+
+function pause_restart(self)
+	self.paused = false
+	reset_round(self)
+	show_screen(self, "fight")
+	poki.gameplay_start()
+end
+
+function pause_menu(self)
+	self.paused = false
+	show_screen(self, "menu")
+	poki.gameplay_stop()
 end
 
 function start_pvp(self)
@@ -830,15 +909,18 @@ function refresh_select_buttons(self)
 			local on = self.sel[self.select_side] == id
 			gui.set_color(b.box, on and C.gold or C.btn)
 			gui.set_color(b.border, on and C.gold or C.ground_line)
+			gui.set_color(b.label, on and C.bg or C.btn_text)
 		end
 	end
 	if self.buttons.sel_p1 then
 		gui.set_color(self.buttons.sel_p1.box, self.select_side == "p1" and C.gold or C.btn)
 		gui.set_color(self.buttons.sel_p1.border, self.select_side == "p1" and C.gold or C.ground_line)
+		gui.set_color(self.buttons.sel_p1.label, self.select_side == "p1" and C.bg or C.btn_text)
 	end
 	if self.buttons.sel_p2 then
 		gui.set_color(self.buttons.sel_p2.box, self.select_side == "p2" and C.gold or C.btn)
 		gui.set_color(self.buttons.sel_p2.border, self.select_side == "p2" and C.gold or C.ground_line)
+		gui.set_color(self.buttons.sel_p2.label, self.select_side == "p2" and C.bg or C.btn_text)
 	end
 end
 
@@ -1016,6 +1098,11 @@ local function refresh_labels(self)
 	set("sel_p1", i18n.t("p1"))
 	set("sel_p2", i18n.t("p2"))
 	set("sel_back", i18n.t("back_btn"))
+	set("pause_resume", i18n.t("continue"))
+	set("pause_sound", self.sound and i18n.t("sound_on") or i18n.t("sound_off"))
+	set("pause_lang", i18n.t("language") .. ": " .. i18n.get_language():upper())
+	set("pause_restart", i18n.t("retry_btn"))
+	set("pause_menu", i18n.t("menu_btn"))
 	set("result_next", i18n.t("next_btn"))
 	set("result_double", i18n.t("ad_double"))
 	set("result_menu", i18n.t("menu_btn"))
@@ -1030,10 +1117,32 @@ local function refresh_labels(self)
 	gui.set_text(self.nodes.touch_attack_label, i18n.t("attack_btn"))
 end
 
+local function update_progress_strip(self)
+	local p = self.progress
+	local per = campaign_db.fights_per_segment
+	local total = #campaign_db.segments * per
+	local done
+	if p.completed then
+		done = total
+	else
+		done = (p.segment - 1) * per + (p.fight - 1)
+	end
+	local current = (not p.completed) and (done + 1) or -1
+	for i, node in ipairs(self.progress_boxes or {}) do
+		local on = self.screen == "campaign"
+		gui.set_enabled(node, on)
+		if on then
+			local col = i <= done and C.gold or (i == current and C.white or C.btn)
+			gui.set_color(node, col)
+		end
+	end
+end
+
 function update_screen_text(self)
 	local n = self.nodes
 	local p = self.progress
 	local s = self.screen
+	update_progress_strip(self)
 	gui.set_enabled(n.mobile_note, self.is_mobile and s == "menu")
 	if self.is_mobile and s == "menu" then
 		gui.set_text(n.mobile_note, i18n.t("pvp_keyboard"))
@@ -1049,6 +1158,7 @@ function update_screen_text(self)
 		gui.set_text(n.status, self.status_text or "")
 		gui.set_scale(n.status, vmath.vector3(2, 2, 1))
 		gui.set_color(n.status, self.phase == "result" and C.gold or C.text)
+		gui.set_text(n.tutorial, i18n.t("tutorial"))
 		gui.set_text(n.hint, i18n.t("hint_fight"))
 	elseif s == "menu" then
 		gui.set_position(n.status, vmath.vector3(W * 0.5, 695, 0))
@@ -1263,10 +1373,8 @@ end
 local function try_hit(attacker, defender, self)
 	if not lean.can_damage(attacker) then return end
 	local st = weapons.stats(attacker, T)
-	local dx = defender.x - attacker.x
-	local dist = math.abs(dx)
-	if dist > st.range then return end
-	if dx * attacker.facing < -8 then return end
+	local dist = math.abs(defender.x - attacker.x)
+	if dist > st.range + (T.attack.hit_pad or 0) then return end
 	if math.abs(defender.y - attacker.y) > 150 then return end
 
 	local dmg = math.floor(st.damage)
@@ -1289,7 +1397,7 @@ local function try_hit(attacker, defender, self)
 	self.hit_stop = 0.05
 	self.hit_flash = 0.12
 	self.p2.bot_timer = 0
-	audio.play("hit", { gain = 0.8 })
+	audio.play("hit", { gain = 0.8, ladder = true })
 end
 
 local function step_fighter(f, other, self, dt)
@@ -1560,6 +1668,7 @@ function update(self, dt)
 		if self.mode == "campaign" then bot_step(self, dt) end
 		resolve_overlap(self.p1, self.p2)
 		self.timer = self.timer - dt
+		self.tutorial_t = math.max(0, (self.tutorial_t or 0) - dt)
 		check_result(self)
 	end
 
@@ -1574,6 +1683,8 @@ function update(self, dt)
 	update_impacts(self, dt)
 	update_background(self, dt)
 	update_debris(self, dt)
+	gui.set_enabled(self.nodes.tutorial,
+		self.screen == "fight" and not self.paused and (self.tutorial_t or 0) > 0)
 	render(self)
 end
 
@@ -1628,6 +1739,7 @@ function on_input(self, action_id, action)
 	end
 
 	if action_id == hash("back") and action.pressed then
+		self.paused = false
 		show_screen(self, "menu")
 		poki.gameplay_stop()
 		return true
@@ -1674,6 +1786,11 @@ function on_input(self, action_id, action)
 		if action.pressed then
 			toggle_mute(self)
 		end
+		return true
+	end
+
+	if self.paused then
+		if action.pressed and action_id == hash("confirm") then toggle_pause(self) end
 		return true
 	end
 

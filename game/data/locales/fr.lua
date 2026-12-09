@@ -35,6 +35,8 @@ return {
 	fight_btn = "COMBATTRE",
 	quick_fight = "JOUER",
 	menu_btn = "MENU",
+	continue = "REPRENDRE",
+	language = "LANGUE",
 	back_btn = "RETOUR",
 	next_btn = "SUIVANT",
 	retry_btn = "REJOUER",
@@ -56,4 +58,5 @@ return {
 	attack_btn = "ATTAQUER",
 	hint_fight = "P1 : W sauter / S tourner   P2 : HAUT / BAS   BACKSPACE : menu",
 	pvp_keyboard = "PVP NÉCESSITE UN CLAVIER",
+	tutorial = "MAINTIENS ATTAQUE POUR TOURNER · BARRE BLEUE = ENDURANCE · SAUTE AVEC L'INCLINAISON",
 }

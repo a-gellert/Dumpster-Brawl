@@ -35,6 +35,8 @@ return {
 	fight_btn = "COMBATTI",
 	quick_fight = "GIOCA",
 	menu_btn = "MENU",
+	continue = "CONTINUA",
+	language = "LINGUA",
 	back_btn = "INDIETRO",
 	next_btn = "AVANTI",
 	retry_btn = "RIPROVA",
@@ -56,4 +58,5 @@ return {
 	attack_btn = "ATTACCA",
 	hint_fight = "P1: W salta / S gira   P2: SU / GIÙ   BACKSPACE: menu",
 	pvp_keyboard = "PVP RICHIEDE UNA TASTIERA",
+	tutorial = "TIENI ATTACCO PER GIRARE · BARRA BLU = STAMINA · SALTA CON L'INCLINAZIONE",
 }

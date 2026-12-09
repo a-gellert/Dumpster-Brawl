@@ -35,6 +35,8 @@ return {
 	fight_btn = "БОЙ",
 	quick_fight = "В БОЙ",
 	menu_btn = "МЕНЮ",
+	continue = "ПРОДОЛЖИТЬ",
+	language = "ЯЗЫК",
 	back_btn = "НАЗАД",
 	next_btn = "ДАЛЬШЕ",
 	retry_btn = "ЕЩЁ РАЗ",
@@ -56,4 +58,5 @@ return {
 	attack_btn = "АТАКА",
 	hint_fight = "P1: W прыжок / S вращение   P2: ВВЕРХ / ВНИЗ   BACKSPACE: меню",
 	pvp_keyboard = "PVP — ТОЛЬКО С КЛАВИАТУРОЙ",
+	tutorial = "ДЕРЖИ АТАКУ — ВРАЩЕНИЕ · СИНЯЯ ПОЛОСА — ВЫНОСЛИВОСТЬ · ПРЫЖОК — ПО НАКЛОНУ",
 }

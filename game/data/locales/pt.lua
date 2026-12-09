@@ -35,6 +35,8 @@ return {
 	fight_btn = "LUTAR",
 	quick_fight = "JOGAR",
 	menu_btn = "MENU",
+	continue = "CONTINUAR",
+	language = "IDIOMA",
 	back_btn = "VOLTAR",
 	next_btn = "PRÓXIMO",
 	retry_btn = "TENTAR",
@@ -56,4 +58,5 @@ return {
 	attack_btn = "ATACAR",
 	hint_fight = "P1: W pular / S girar   P2: CIMA / BAIXO   BACKSPACE: menu",
 	pvp_keyboard = "PVP PRECISA DE TECLADO",
+	tutorial = "SEGURE O ATAQUE PARA GIRAR · BARRA AZUL = ENERGIA · PULE COM A INCLINAÇÃO",
 }

@@ -34,7 +34,9 @@ return {
 	complete = "KAMPAGNE GESCHAFFT",
 	fight_btn = "KÄMPFEN",
 	quick_fight = "SPIELEN",
-	menu_btn = "MENÜ",
+	menu_btn = "MENU",
+	continue = "WEITER",
+	language = "SPRACHE",
 	back_btn = "ZURÜCK",
 	next_btn = "WEITER",
 	retry_btn = "NOCHMAL",
@@ -56,4 +58,5 @@ return {
 	attack_btn = "ANGREIFEN",
 	hint_fight = "P1: W springen / S drehen   P2: HOCH / RUNTER   BACKSPACE: Menü",
 	pvp_keyboard = "PVP BRAUCHT EINE TASTATUR",
+	tutorial = "ANGRIFF HALTEN = DREHEN · BLAUER BALKEN = AUSDAUER · SPRINGEN MIT NEIGUNG",
 }

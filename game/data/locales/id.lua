@@ -35,6 +35,8 @@ return {
 	fight_btn = "LAWAN",
 	quick_fight = "MAIN",
 	menu_btn = "MENU",
+	continue = "LANJUT",
+	language = "BAHASA",
 	back_btn = "KEMBALI",
 	next_btn = "LANJUT",
 	retry_btn = "ULANGI",
@@ -56,4 +58,5 @@ return {
 	attack_btn = "SERANG",
 	hint_fight = "P1: W lompat / S putar   P2: ATAS / BAWAH   BACKSPACE: menu",
 	pvp_keyboard = "PVP BUTUH KEYBOARD",
+	tutorial = "TAHAN SERANG UNTUK BERPUTAR · BAR BIRU = STAMINA · LOMPAT IKUT KEMIRINGAN",
 }

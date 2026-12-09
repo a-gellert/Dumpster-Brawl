@@ -23,6 +23,7 @@ return {
 		knockback = 220,
 		hit_interval = 0.38,
 		spin_speed = 700,
+		hit_pad = 48,
 	},
 	stamina = {
 		max = 100,

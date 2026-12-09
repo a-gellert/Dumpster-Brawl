@@ -35,6 +35,8 @@ return {
 	fight_btn = "WALCZ",
 	quick_fight = "GRAJ",
 	menu_btn = "MENU",
+	continue = "WRÓĆ",
+	language = "JĘZYK",
 	back_btn = "WSTECZ",
 	next_btn = "DALEJ",
 	retry_btn = "JESZCZE RAZ",
@@ -56,4 +58,5 @@ return {
 	attack_btn = "ATAK",
 	hint_fight = "P1: W skok / S obrót   P2: GÓRA / DÓŁ   BACKSPACE: menu",
 	pvp_keyboard = "PVP WYMAGA KLAWIATURY",
+	tutorial = "TRZYMAJ ATAK, BY SIĘ KRĘCIĆ · NIEBIESKI PASEK = WYTRZYMAŁOŚĆ · SKOK Z PRZECHYŁEM",
 }

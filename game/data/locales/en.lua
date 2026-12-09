@@ -35,6 +35,8 @@ return {
 	fight_btn = "FIGHT",
 	quick_fight = "PLAY",
 	menu_btn = "MENU",
+	continue = "RESUME",
+	language = "LANGUAGE",
 	back_btn = "BACK",
 	next_btn = "NEXT",
 	retry_btn = "RETRY",
@@ -56,4 +58,5 @@ return {
 	attack_btn = "ATTACK",
 	hint_fight = "P1: W jump / S spin   P2: UP / DOWN   BACKSPACE: menu",
 	pvp_keyboard = "PVP NEEDS A KEYBOARD",
+	tutorial = "HOLD ATTACK TO SPIN · BLUE BAR = STAMINA · JUMP WITH THE LEAN",
 }

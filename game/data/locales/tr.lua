@@ -35,6 +35,8 @@ return {
 	fight_btn = "DÖVÜŞ",
 	quick_fight = "OYNA",
 	menu_btn = "MENÜ",
+	continue = "DEVAM",
+	language = "DİL",
 	back_btn = "GERİ",
 	next_btn = "SONRAKİ",
 	retry_btn = "TEKRAR",
@@ -56,4 +58,5 @@ return {
 	attack_btn = "SALDIR",
 	hint_fight = "P1: W zıpla / S döndür   P2: YUKARI / AŞAĞI   BACKSPACE: menü",
 	pvp_keyboard = "PVP İÇİN KLAVYE GEREKİR",
+	tutorial = "SALDIRIYI TUT, DÖN · MAVİ ÇUBUK = DAYANIKLILIK · EĞİMLE ZIPLA",
 }
