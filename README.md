@@ -17,8 +17,8 @@ powershell -File tools/test.ps1               # LuaJIT unit tests
 powershell -File tools/smoke.ps1 -Steps "wait:5;shot:boot" -Size 1600x900
 powershell -File tools/smoke.ps1 -Poki -Steps "wait:5;shot:boot"
 powershell -File tools/package.ps1            # dist/dumpster-brawl-web.zip
-node tools/gen_sprites.js --preview captures/sprites   # weapons, body, props
-node tools/gen_faces.js --preview captures/sprites   # profile faces
+node tools/gen_sprites.js --preview captures/sprites   # weapons, props
+node tools/gen_fighters.js --preview captures/fighters # bodies, outfits, arms, heads, expressions
 node tools/gen_scene.js --preview captures/scene      # arena backdrop + UI skins (scene.atlas)
 node tools/gen_sfx.js --report                          # 24 synthesized sounds + main/audio.go
 powershell -File tools/smoke.ps1 -Size 1600x900 -Cfg "duel.arena=beach" -Steps "wait:5;click:800,300;wait:3;shot:beach"
@@ -52,8 +52,11 @@ node tools/check_glyphs.js --font assets/fonts/game_font.font --locales game/dat
   stars, street lamps with light cones, sunset sea, tiled kitchen and office walls with a
   window; textured ground, grass, plank floors; soft contact shadows under fighters.
 - Rounded bevelled buttons with drop shadows, a panel behind menu buttons, outlined text.
-- Each fighter wears an outfit layer (tie, apron, pocket pens, tank top, courier bag, badge,
-  tracksuit stripes, gold chain) that leans, squashes and mirrors with the body; idle breathing.
+- Fighters have their own silhouettes (pear babushka, slim nerd, pot-bellied dacha man and
+  uncle, broad security, top-heavy trainer, courier with a delivery box), shoes, sleeved arms
+  with fists, and faces that react: blink, angry swing, hurt, dizzy stun, KO, tired.
+- Outfit layers (tie, shawl and apron, pocket pens, tank top, reflective band, badge,
+  tracksuit stripes, gold chain) lean, squash and mirror with the body; idle breathing.
 - Hit FX (`game/view/fx.lua`): comic burst, shock ring, directional sparks, damage numbers,
   defender squash, trauma screen shake (world only, HUD steady, off with reduced motion),
   KO slow-mo with flash; spin trails, stun stars, sweat when exhausted, dust on jump, landing
@@ -65,7 +68,15 @@ node tools/check_glyphs.js --font assets/fonts/game_font.font --locales game/dat
 All art is procedural and deterministic: `tools/gen_sprites.js` writes weapons, the shaded
 fighter body, cloud, tree crown, wood and metal textures, then rebuilds
 `assets/atlas/weapons.atlas`, `body.atlas` and `props.atlas`. Generated PNGs are not edited by
-hand; change the generator and rerun. `tools/gen_faces.js` does the profile faces.
+hand; change the generator and rerun.
+
+`tools/gen_fighters.js` builds the fighters and rewrites `body.atlas` and `heads.atlas`:
+- a body silhouette per fighter (grey, tinted with the fighter or skin colour; outline baked in),
+  an outfit layer with shoes (and the courier's box), sleeve `limb` and `fist` sprites;
+- a profile head per fighter without eye and mouth, plus shared expression overlays
+  (`expr_normal`, `blink`, `angry`, `hurt`, `dizzy`, `ko`, `tired`) placed on the head in game;
+- 96 px `face_<id>` avatars for menus and the campaign map.
+`fighters_db[id].sleeve` (long / short / none) decides which arm segments take the body colour.
 `tools/gen_scene.js` writes the tintable scene and UI textures into `scene.atlas`; the city
 layout comes from `game/core/scenery.lua` (seeded per arena) and colours from
 `arenas_db[id].scene`.

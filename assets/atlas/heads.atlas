@@ -1,24 +1,71 @@
 images {
-  image: "/assets/gen/faces/face_office.png"
+  image: "/assets/gen/fighters/expr_normal.png"
 }
 images {
-  image: "/assets/gen/faces/face_babushka.png"
+  image: "/assets/gen/fighters/expr_blink.png"
 }
 images {
-  image: "/assets/gen/faces/face_nerd.png"
+  image: "/assets/gen/fighters/expr_angry.png"
 }
 images {
-  image: "/assets/gen/faces/face_dacha.png"
+  image: "/assets/gen/fighters/expr_hurt.png"
 }
 images {
-  image: "/assets/gen/faces/face_courier.png"
+  image: "/assets/gen/fighters/expr_dizzy.png"
 }
 images {
-  image: "/assets/gen/faces/face_security.png"
+  image: "/assets/gen/fighters/expr_ko.png"
 }
 images {
-  image: "/assets/gen/faces/face_trainer.png"
+  image: "/assets/gen/fighters/expr_tired.png"
 }
 images {
-  image: "/assets/gen/faces/face_uncle.png"
+  image: "/assets/gen/fighters/head_office.png"
 }
+images {
+  image: "/assets/gen/fighters/face_office.png"
+}
+images {
+  image: "/assets/gen/fighters/head_babushka.png"
+}
+images {
+  image: "/assets/gen/fighters/face_babushka.png"
+}
+images {
+  image: "/assets/gen/fighters/head_nerd.png"
+}
+images {
+  image: "/assets/gen/fighters/face_nerd.png"
+}
+images {
+  image: "/assets/gen/fighters/head_dacha.png"
+}
+images {
+  image: "/assets/gen/fighters/face_dacha.png"
+}
+images {
+  image: "/assets/gen/fighters/head_courier.png"
+}
+images {
+  image: "/assets/gen/fighters/face_courier.png"
+}
+images {
+  image: "/assets/gen/fighters/head_security.png"
+}
+images {
+  image: "/assets/gen/fighters/face_security.png"
+}
+images {
+  image: "/assets/gen/fighters/head_trainer.png"
+}
+images {
+  image: "/assets/gen/fighters/face_trainer.png"
+}
+images {
+  image: "/assets/gen/fighters/head_uncle.png"
+}
+images {
+  image: "/assets/gen/fighters/face_uncle.png"
+}
+margin: 2
+extrude_borders: 2

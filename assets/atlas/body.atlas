@@ -1,29 +1,56 @@
 images {
-  image: "/assets/gen/sprites/body.png"
+  image: "/assets/gen/fighters/body_office.png"
 }
 images {
-  image: "/assets/gen/sprites/outfit_office.png"
+  image: "/assets/gen/fighters/outfit_office.png"
 }
 images {
-  image: "/assets/gen/sprites/outfit_babushka.png"
+  image: "/assets/gen/fighters/body_babushka.png"
 }
 images {
-  image: "/assets/gen/sprites/outfit_nerd.png"
+  image: "/assets/gen/fighters/outfit_babushka.png"
 }
 images {
-  image: "/assets/gen/sprites/outfit_dacha.png"
+  image: "/assets/gen/fighters/body_nerd.png"
 }
 images {
-  image: "/assets/gen/sprites/outfit_courier.png"
+  image: "/assets/gen/fighters/outfit_nerd.png"
 }
 images {
-  image: "/assets/gen/sprites/outfit_security.png"
+  image: "/assets/gen/fighters/body_dacha.png"
 }
 images {
-  image: "/assets/gen/sprites/outfit_trainer.png"
+  image: "/assets/gen/fighters/outfit_dacha.png"
 }
 images {
-  image: "/assets/gen/sprites/outfit_uncle.png"
+  image: "/assets/gen/fighters/body_courier.png"
+}
+images {
+  image: "/assets/gen/fighters/outfit_courier.png"
+}
+images {
+  image: "/assets/gen/fighters/body_security.png"
+}
+images {
+  image: "/assets/gen/fighters/outfit_security.png"
+}
+images {
+  image: "/assets/gen/fighters/body_trainer.png"
+}
+images {
+  image: "/assets/gen/fighters/outfit_trainer.png"
+}
+images {
+  image: "/assets/gen/fighters/body_uncle.png"
+}
+images {
+  image: "/assets/gen/fighters/outfit_uncle.png"
+}
+images {
+  image: "/assets/gen/fighters/limb.png"
+}
+images {
+  image: "/assets/gen/fighters/fist.png"
 }
 margin: 2
 extrude_borders: 2
